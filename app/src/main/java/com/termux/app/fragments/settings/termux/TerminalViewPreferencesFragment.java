@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Bundle;
 
 import androidx.annotation.Keep;
+import androidx.annotation.NonNull;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
@@ -11,9 +12,12 @@ import androidx.preference.PreferenceManager;
 import com.termux.R;
 import com.termux.app.fragments.settings.PreferenceAccentUtils;
 import com.termux.app.fragments.settings.SettingsSearchNavigation;
+import com.termux.app.properties.ForkPropertyKeys;
+import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxShellIntegration;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 
 @Keep
 public class TerminalViewPreferencesFragment extends PreferenceFragmentCompat {
@@ -76,6 +80,12 @@ class TerminalViewPreferencesDataStore extends TermuxPropertyPreferenceDataStore
     /** The key of the preference that is stored in shared preferences instead of the properties file. */
     private static final String KEY_TERMINAL_MARGIN_ADJUSTMENT = "terminal_margin_adjustment";
 
+    /**
+     * The key of the preference whose property holds one of two names instead of a boolean, so that the property
+     * file can describe the animation rather than only whether it is on.
+     */
+    private static final String KEY_SESSION_SWITCH_ANIMATION = ForkPropertyKeys.SESSION_SWITCH_ANIMATION;
+
     private final TermuxAppSharedPreferences mPreferences;
 
     private static TerminalViewPreferencesDataStore mInstance;
@@ -105,6 +115,13 @@ class TerminalViewPreferencesDataStore extends TermuxPropertyPreferenceDataStore
             return;
         }
 
+        if (KEY_SESSION_SWITCH_ANIMATION.equals(key)) {
+            String propertyValue = modeValue(value);
+            if (isLastReadValue(key, propertyValue)) return;
+            setTermuxPropertyValue(key, propertyValue);
+            return;
+        }
+
         super.putBoolean(key, value);
     }
 
@@ -115,7 +132,22 @@ class TerminalViewPreferencesDataStore extends TermuxPropertyPreferenceDataStore
             return mPreferences.isTerminalMarginAdjustmentEnabled();
         }
 
+        if (KEY_SESSION_SWITCH_ANIMATION.equals(key)) {
+            String value = TermuxSharedProperties.getTermuxPropertyValue(getContext(), key);
+            boolean enabled = SessionSwitchAnimator.Mode.parse(value) != SessionSwitchAnimator.Mode.NONE;
+            // The value that was read is remembered as the property value rather than the boolean, since the
+            // switch persists the property value again right after it is initialized from this getter.
+            setLastReadValue(key, modeValue(enabled));
+            return enabled;
+        }
+
         return super.getBoolean(key, defValue);
+    }
+
+    /** @return The `session-switch-animation` property value that shows or hides the animation. */
+    @NonNull
+    private static String modeValue(boolean enabled) {
+        return (enabled ? SessionSwitchAnimator.Mode.SLIDE : SessionSwitchAnimator.Mode.NONE).value();
     }
 
 }

@@ -35,4 +35,10 @@ public final class ForkPropertyKeys {
      * and `palette` always opens the palette. See {@code TermuxTerminalFrame.SecondaryButtonBehaviour}.
      */
     public static final String MOUSE_RIGHT_CLICK = "mouse-right-click";
+
+    /**
+     * How the terminal switches between sessions: `slide` slides the old content out instead of replacing it at
+     * once, `none` keeps the instant switch. See {@code SessionSwitchAnimator.Mode}.
+     */
+    public static final String SESSION_SWITCH_ANIMATION = "session-switch-animation";
 }

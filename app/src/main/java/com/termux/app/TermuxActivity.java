@@ -51,6 +51,7 @@ import com.termux.app.ext.split.SplitScreenExtension;
 import com.termux.app.properties.ForkProperties;
 import com.termux.app.properties.ForkPropertyKeys;
 import com.termux.app.terminal.KeyboardCompatLog;
+import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalFrame;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
@@ -258,6 +259,10 @@ public final class TermuxActivity extends AppCompatActivity
 
     /** Whether the key events that the activity sees are logged, from `keyboard-compat-log`. */
     private boolean mKeyboardCompatLog;
+
+    /** How the terminal switches between sessions, from the `session-switch-animation` property. */
+    @NonNull
+    private SessionSwitchAnimator.Mode mSessionSwitchAnimation = SessionSwitchAnimator.Mode.SLIDE;
 
     /**
      * Whether a hardware keyboard was attached when the current input connections were created.
@@ -845,6 +850,8 @@ public final class TermuxActivity extends AppCompatActivity
         Properties forkProperties = ForkProperties.readTermuxProperties();
         mCommandShortcuts = CommandShortcuts.parse(forkProperties);
         mSecondaryButtonBehaviour = parseSecondaryButtonBehaviour(forkProperties);
+        mSessionSwitchAnimation = SessionSwitchAnimator.Mode.parse(
+            ForkProperties.getString(forkProperties, ForkPropertyKeys.SESSION_SWITCH_ANIMATION, null));
         mKeyboardCompatLog = ForkProperties.getBoolean(forkProperties, ForkPropertyKeys.KEYBOARD_COMPAT_LOG, false);
         applySecondaryButtonBehaviour();
 
@@ -869,6 +876,15 @@ public final class TermuxActivity extends AppCompatActivity
     @NonNull
     public TermuxTerminalFrame.SecondaryButtonBehaviour getSecondaryButtonBehaviour() {
         return mSecondaryButtonBehaviour;
+    }
+
+    /**
+     * @return How the terminal switches between sessions, read from the `session-switch-animation` property,
+     *         which the terminal view client and the session client consult before they start an animation.
+     */
+    @NonNull
+    public SessionSwitchAnimator.Mode getSessionSwitchAnimation() {
+        return mSessionSwitchAnimation;
     }
 
     /**

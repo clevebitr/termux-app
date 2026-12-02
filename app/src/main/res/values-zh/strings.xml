@@ -509,6 +509,14 @@
                 <string name="termux_terminal_view_switch_session_on_swipe_on">在终端上左右滑动会切换到上一个或下一个会话。
                     选择文本时以及终端程序开启鼠标跟踪时不触发。（默认）</string>
 
+                <!-- Session Switch Animation -->
+                <string name="termux_terminal_view_session_switch_animation_title">会话切换动画</string>
+                <string name="termux_terminal_view_session_switch_animation_off">切换会话时直接显示新会话，
+                    与上游一致。</string>
+                <string name="termux_terminal_view_session_switch_animation_on">切换到上一个或下一个会话时，
+                    旧内容滑出、新内容滑入，效果类似桌面系统切换桌面。通过滑动或命令切换会话时播放，
+                    在会话抽屉中点选会话时不播放。（默认）</string>
+
                 <!-- Shell History Sync -->
                 <string name="termux_terminal_view_shell_history_sync_title">保留命令历史</string>
                 <string name="termux_terminal_view_shell_history_sync_off">shell 仅在退出时把命令历史写入

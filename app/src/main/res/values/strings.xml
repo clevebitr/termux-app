@@ -563,6 +563,15 @@
                     switches to the previous or next session. It is not used while selecting text or while a
                     terminal program is using mouse tracking. (Default)</string>
 
+                <!-- Session Switch Animation -->
+                <string name="termux_terminal_view_session_switch_animation_title">Animate Session Switch</string>
+                <string name="termux_terminal_view_session_switch_animation_off">The new session is shown
+                    at once, like the upstream app.</string>
+                <string name="termux_terminal_view_session_switch_animation_on">Switching to the previous or
+                    next session slides the old content out while the new content slides in, like switching
+                    between desktops of a desktop system. It is played when the session is switched with a
+                    swipe or with a command, not when a session is selected in the drawer. (Default)</string>
+
                 <!-- Shell History Sync -->
                 <string name="termux_terminal_view_shell_history_sync_title">Keep Command History</string>
                 <string name="termux_terminal_view_shell_history_sync_off">The shell writes its command

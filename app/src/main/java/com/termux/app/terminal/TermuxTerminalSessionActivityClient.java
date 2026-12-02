@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
@@ -63,6 +64,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private SoundPool mBellSoundPool;
 
     private int mBellSoundId;
+
+    /**
+     * The animation of the session switching of the active pane, created on the first animated switch, or
+     * {@code null} while no animated switch happened yet.
+     */
+    @Nullable
+    private SessionSwitchAnimator mSessionSwitchAnimator;
 
     private static final String LOG_TAG = "TermuxTerminalSessionActivityClient";
 
@@ -485,6 +493,18 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     /** Try switching to session. */
     public void setCurrentSession(TerminalSession session) {
+        setCurrentSession(session, false, false);
+    }
+
+    /**
+     * Show {@code session} in the active pane.
+     *
+     * @param animate Whether the frame of the session that is currently shown slides out while the new session
+     *                slides in, which the switching gestures and the session commands request and the selection of
+     *                a session in the drawer does not, since the finger is already at the list there.
+     * @param forward Whether the next session is shown, which decides the direction of the animation.
+     */
+    private void setCurrentSession(TerminalSession session, boolean animate, boolean forward) {
         if (session == null) return;
 
         // A session cannot be attached to the two terminal views of a split screen at the same time,
@@ -497,8 +517,18 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
 
         TerminalSession previousSession = mActivity.getCurrentSession();
+        TerminalView terminalView = mActivity.getTerminalView();
 
-        if (mActivity.getTerminalView().attachSession(session)) {
+        // The outgoing frame has to be captured before the view is attached to the new session, since the
+        // view only holds one session and would have already replaced its content afterwards.
+        Bitmap outgoingFrame = null;
+        if (animate && terminalView != null && session != previousSession
+            && mActivity.getSessionSwitchAnimation() == SessionSwitchAnimator.Mode.SLIDE) {
+            mSessionSwitchAnimator = animatorFor(terminalView);
+            outgoingFrame = mSessionSwitchAnimator.capture();
+        }
+
+        if (terminalView != null && terminalView.attachSession(session)) {
             // The drawer marks the session that is shown, so its rows have to be redrawn when it changes.
             termuxSessionListNotifyUpdated();
             // notify about switched session if not already displaying the session
@@ -523,6 +553,24 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // Attaching the session clears the search, since its matches refer to the previous session's
         // buffer, so apply the query of the search bar to the new session.
         mActivity.refreshTerminalSearch();
+
+        // The animation starts after the new content is in place, so that the view that slides in already
+        // shows the new session instead of the old one.
+        if (outgoingFrame != null && mSessionSwitchAnimator != null)
+            mSessionSwitchAnimator.play(outgoingFrame, forward);
+    }
+
+    /** @return The animator of {@code terminalView}, created when the active pane changed since the last switch. */
+    @NonNull
+    private SessionSwitchAnimator animatorFor(@NonNull TerminalView terminalView) {
+        SessionSwitchAnimator animator = mSessionSwitchAnimator;
+        if (animator == null || animator.getView() != terminalView)
+            animator = new SessionSwitchAnimator(terminalView);
+        else
+            // A previous animation has to be ended first, otherwise its translation would be captured as part
+            // of the new frame and the two overlays would both stay in the container.
+            animator.cancel();
+        return animator;
     }
 
     void notifyOfSessionChange() {
@@ -535,6 +583,17 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     public void switchToSession(boolean forward) {
+        switchToSession(forward, false);
+    }
+
+    /**
+     * Switch to the session that follows or precedes the current one.
+     *
+     * @param animate Whether to slide the frame of the current session out, which the session switching gesture
+     *                and the session commands request, while the volume keys and the automatic switch after a
+     *                session ended do not.
+     */
+    public void switchToSession(boolean forward, boolean animate) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
 
@@ -549,7 +608,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
         TermuxSession termuxSession = service.getTermuxSession(index);
         if (termuxSession != null)
-            setCurrentSession(termuxSession.getTerminalSession());
+            setCurrentSession(termuxSession.getTerminalSession(), animate, forward);
     }
 
     public void switchToSession(int index) {
