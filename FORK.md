@@ -24,10 +24,10 @@
 | 4 | 音量键自定义动作 | `volume-up-action`、`volume-down-action` 及长按与序列属性 | 上游行为 |
 | 5 | 全应用跟随配色方案、外观与按键行为设置页 | `night-mode`、`fullscreen`、`extra-keys-style`、`back-key`、`mouse-tap-shows-keyboard` 等 | 夜间模式跟随系统 |
 | 6 | 会话抽屉外观、概要、把手与开合方式 | `drawer-open-mode`、`drawer-handle-*` | 把手与边缘滑动并存 |
-| 7 | 左右滑动切换会话、手指拖拽上报、鼠标交互 | `switch-session-on-swipe`、`touch-drag-sends-mouse-drag`、`mouse-hover-sends-mouse-motion`、`mouse-right-click` | 滑切开启，其余关闭 |
+| 7 | 左右滑动切换会话、切换动画、手指拖拽上报、鼠标交互 | `switch-session-on-swipe`、`session-switch-animation`、`touch-drag-sends-mouse-drag`、`mouse-hover-sends-mouse-motion`、`mouse-right-click` | 滑切与动画开启，其余关闭 |
 | 8 | 分屏 | 长按菜单与 `SPLIT_*` 键 | 默认不启用 |
 | 9 | 终端内搜索 | 无 | 按需打开 |
-| 10 | 命令面板、终端菜单、选择工具栏、命令快捷键 | `terminal-menu-items`、`selection-toolbar-items`、`command-shortcuts` | 13 项动作；复制、粘贴、更多；四条快捷键 |
+| 10 | 命令面板、终端菜单、选择工具栏、命令快捷键 | `terminal-menu-items`、`selection-toolbar-items`、`command-shortcuts` | 13 项动作；复制、粘贴、更多；六条快捷键 |
 | 11 | 命令标记、shell 集成与命令跳转 | 设置 → 终端视图 → Shell 集成 | 需手动安装集成 |
 | 12 | 命令历史跨会话保留 | `shell-history-sync` | 开启 |
 | 13 | 滚动位置保持与回滚行数 | `keep-scroll-position-on-output`、`terminal-transcript-rows` | 保持开启；5000 行 |
@@ -298,9 +298,32 @@ switch-session-on-swipe=true
 ```
 
 在终端区域横向滑动切换上一个或下一个会话，会话循环。选择文本、程序启用鼠标跟踪、以及从屏幕左边缘
-起始的滑动不触发切换。该属性默认开启，设为 `false` 关闭。
+起始的滑动不触发切换。该属性默认开启，设为 `false` 关闭。滑动切换会话时播放 §7.2 的切换动画。
 
-### 7.2 手指拖拽上报为鼠标拖拽（`touch-drag-sends-mouse-drag`）
+### 7.2 会话切换动画（`session-switch-animation`）
+
+```properties
+session-switch-animation=slide    # slide（默认）/ none
+```
+
+切换会话时旧内容向一侧滑出、新内容自另一侧滑入，两者等速、保持整屏间距，效果类似桌面系统切换桌面。
+切换方向与动作一致：切到下一会话时旧内容向左滑出，切到上一会话时反向。
+
+| 触发路径 | 是否播放 |
+| --- | --- |
+| 在终端区域左右滑动 | 播放 |
+| 命令面板的「上一会话」「下一会话」，以及 `command-shortcuts` 配置的快捷键 | 播放 |
+| `Ctrl+Alt+P`、`Ctrl+Alt+N`、`Ctrl+Alt+↑/↓` 与 `shortcut.next-session`/`shortcut.previous-session` 定义的按键 | 播放 |
+| 在会话抽屉中点选会话 | 不播放 |
+| 关闭会话后自动切到另一会话 | 不播放 |
+| 音量键动作 `prev-session`、`next-session` | 不播放 |
+
+动画时长 220 毫秒。终端视图同一时刻只承载一个会话，因此旧内容是切换前的一帧位图，而不是第二个视图：
+这也意味着动画时长固定，无法跟手。程序输出、文字选择与鼠标跟踪不受影响，动画期间再次切换会立即结束
+上一次动画。该属性默认取 `slide`；由于它是本 fork 的观感改动而非行为改动，默认开启不改变任何输入语义。
+设置 → 终端视图 → 「会话切换动画」可关闭。
+
+### 7.3 手指拖拽上报为鼠标拖拽（`touch-drag-sends-mouse-drag`）
 
 ```properties
 touch-drag-sends-mouse-drag=true
@@ -309,12 +332,12 @@ touch-drag-sends-mouse-drag=true
 程序启用鼠标跟踪时，手指拖拽上报按下、移动与抬起三个事件，使 `tmux`、`vim` 等程序可以接收拖拽。启用
 后拖拽不再产生滚轮事件，需要滚轮滚动时应关闭该属性。长按之后的手势与备用屏不受影响。
 
-### 7.3 鼠标滚轮坐标
+### 7.4 鼠标滚轮坐标
 
 鼠标与触控板的滚轮事件始终上报当前指针位置，不需要先点击。手指滑动产生的滚轮事件坐标仍固定在滑动
 起点，与上游一致。
 
-### 7.4 鼠标悬停上报（`mouse-hover-sends-mouse-motion`）
+### 7.5 鼠标悬停上报（`mouse-hover-sends-mouse-motion`）
 
 ```properties
 mouse-hover-sends-mouse-motion=true
@@ -324,7 +347,7 @@ mouse-hover-sends-mouse-motion=true
 间隔不小于 10ms；仅对声明 `1003` 的程序生效，且只处理鼠标输入源。该属性默认关闭。无论该属性是否开启，
 `1003` 均被正确解析，程序的点击、滚轮与拖拽因此正常上报。
 
-### 7.5 鼠标右键（`mouse-right-click`）
+### 7.6 鼠标右键（`mouse-right-click`）
 
 ```properties
 mouse-right-click=auto     # auto（默认）/ forward / palette
@@ -336,7 +359,7 @@ mouse-right-click=auto     # auto（默认）/ forward / palette
 | `forward` | 不打开命令面板；程序未跟踪鼠标时该次点击不产生任何序列 |
 | `palette` | 始终打开命令面板 |
 
-### 7.6 焦点上报（`DECSET 1004`）
+### 7.7 焦点上报（`DECSET 1004`）
 
 程序请求 `DECSET 1004` 后，应用获得或失去焦点时向终端发送 `CSI I` 或 `CSI O`；切换会话与程序开启该模式
 时同步当前焦点状态。该行为由程序请求触发，无对应属性。
@@ -401,7 +424,8 @@ terminal-menu-items=search,sessions,previous-command,next-command,split-vertical
 `reset-terminal`、`kill-process`、`styling`、`keep-screen-on`、`help`、`settings`、`report`、
 `test-notification`、`recent-notifications`。不可用的动作自动隐藏，例如未分屏时的 `split-close`、
 没有选中文本时的 `share-selected-text`、通知未开启时的 `test-notification`。面板在配置的动作之后追加
-新建会话、新建命名会话与切换键盘，并保证「设置」「帮助」可达。设置页提供可调序的双区列表编辑器。
+新建会话、新建命名会话、上一会话、下一会话与切换键盘，并保证「设置」「帮助」可达。上一会话与下一会话在
+只有单一会话时显示为不可用。设置页提供可调序的双区列表编辑器。
 
 ### 10.3 文本选择工具栏（`selection-toolbar-items`）
 
@@ -415,13 +439,16 @@ selection-toolbar-items=copy,paste,more
 ### 10.4 命令快捷键（`command-shortcuts`）
 
 ```properties
-command-shortcuts=command-palette=Ctrl+Shift+P,search=Ctrl+Alt+F,toggle-keyboard=Ctrl+Alt+K,new-session=Ctrl+Alt+C
+command-shortcuts=command-palette=Ctrl+Shift+P,search=Ctrl+Alt+F,toggle-keyboard=Ctrl+Alt+K,new-session=Ctrl+Alt+C,previous-session=Ctrl+Alt+P,next-session=Ctrl+Alt+N
 ```
 
 格式为 `标识=快捷键` 的逗号列表，未列出的标识保留默认值，写成 `标识=` 取消该命令的快捷键。可用标识与
-`terminal-menu-items` 一致，另加 `new-session`、`new-named-session`、`toggle-keyboard`。快捷键在活动层
-拦截，终端视图、按键行与子视图获得焦点时均生效；extra keys 的宏按键同样被识别。`Ctrl+Alt+M` 固定用于
-打开命令面板。
+`terminal-menu-items` 一致，另加 `new-session`、`new-named-session`、`previous-session`、`next-session`、
+`toggle-keyboard`。快捷键在活动层拦截，终端视图、按键行与子视图获得焦点时均生效；extra keys 的宏按键
+同样被识别。`Ctrl+Alt+M` 固定用于打开命令面板。
+
+`Ctrl+Alt+P` 与 `Ctrl+Alt+N` 原先由终端视图按键处理直接切换会话，现在改走命令快捷键，因此该属性中的
+配置优先；它们在「停用物理键盘快捷键」开启时仍然生效，与本组其它快捷键一致。
 
 ---
 

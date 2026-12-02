@@ -40,7 +40,7 @@
 | `TerminalActionRunner` | `commands/TerminalActionRunner.java` | `TerminalMenuAction` → 宿主方法的唯一映射（22 个动作），`run`/`handles` | 不要新增第二个 `switch (action)` 分发 |
 | `TerminalActionRunner.Host` | 同上 | 动作的宿主实现（`showTerminalSearch`、`splitScreenVertically`…） | 不要在别处定义同名动作方法 |
 | `ShellCommand` | `commands/ShellCommand.java` | 面板条目：id、标题、分组、快捷键、可用性、执行闭包 | — |
-| `ShellCommandCatalog` | `commands/ShellCommandCatalog.java` | 按 `terminal-menu-items` 的顺序与 `TerminalMenuItems` 规则生成命令；追加 `new-session`/`new-named-session`/`toggle-keyboard` 并保证设置/帮助可达；快捷键标签来自 `CommandShortcuts` | 不要在面板里手写动作列表或快捷键 |
+| `ShellCommandCatalog` | `commands/ShellCommandCatalog.java` | 按 `terminal-menu-items` 的顺序与 `TerminalMenuItems` 规则生成命令；追加 `new-session`/`new-named-session`/`previous-session`/`next-session`/`toggle-keyboard` 并保证设置/帮助可达；后两者的可用性由 `Host.canSwitchSession()` 决定；快捷键标签来自 `CommandShortcuts` | 不要在面板里手写动作列表或快捷键 |
 | `CommandShortcuts` | `commands/CommandShortcuts.java` | `command-shortcuts` 属性 → 命令 id 到快捷键的映射；`shortcutFor` 供面板标签、`matches` 供按键分发 | 不要在别处再解析快捷键或另维护一份默认值 |
 | `describeKeyEvent` / `isKeyboardCompatLogEnabled` | `TermuxActivity.java` | `keyboard-compat-log` 开启时输出按键字段，供硬件键盘问题定位 | 不要另外加一份按键日志格式 |
 | `TermuxTerminalViewClient.resolveInputType` | `terminal/TermuxTerminalViewClient.java` | 决定上报给 IME 的输入类型：接有硬件键盘且软键盘收起时 `TYPE_NULL`，软键盘可见时文本框类型，无硬件键盘时用视图算出的类型 | 不要在其他地方拼 `InputType` 常量或另写判定；键盘接入状态或软键盘可见性变化后需 `restartInputConnection()` |
@@ -67,7 +67,8 @@
 | `TermuxSessionsListViewController` | `ext/drawer/TermuxSessionsListViewController.java` | 抽屉会话列表适配器（依赖 `TerminalDrawerController`） | 不要另写会话列表行布局逻辑 |
 | `TermuxTerminalViewClient` | `terminal/TermuxTerminalViewClient.java` | 终端视图事件（按键、软键盘、颜色、属性重载）与 `resolveInputType()` 输入类型判定 | 不要另写「切换软键盘」实现，用 `onToggleSoftKeyboardRequest()`；不要另拼 `InputType` 常量 |
 | `TerminalPaneHost` / `TwoPaneTerminalLayout` | `terminal/layout/` | 窗格宿主抽象：窗格数量、每个窗格的视图与客户端、活动窗格、按会话查窗格 | 不要直接持有 `TerminalView[]` 与活动索引；会话 attach/detach 与视图创建仍由活动负责 |
-| `TermuxTerminalSessionActivityClient` | `terminal/TermuxTerminalSessionActivityClient.java` | 会话增删与切换（`addNewSession`、`renameSession`） | 不要直接操作 `TermuxService` 的会话列表 |
+| `TermuxTerminalSessionActivityClient` | `terminal/TermuxTerminalSessionActivityClient.java` | 会话增删与切换（`addNewSession`、`renameSession`、`switchToSession(forward, animate)`、`setCurrentSession`）；动画式切换在 `attachSession` 前后各取一次状态 | 不要直接操作 `TermuxService` 的会话列表；不要在 `app/` 内另写会话切换顺序 |
+| `SessionSwitchAnimator` | `terminal/SessionSwitchAnimator.java` | 会话切换动画：`Mode`（`slide`/`none`）解析、`capture()` 取旧帧位图、`play()` 旧帧滑出与新内容滑入、`cancel()` 立即结束；`DURATION_MS` 为 220ms | 不要再写第二个切换动画，也不要尝试从只读模块获取手指位移；只能在主线程使用且只能绑定一个终端视图 |
 | `SessionDetails` | `ext/drawer/SessionDetails.java` | 前台进程名、工作目录、短详情 | 不要另写 `/proc` 解析 |
 | `DrawerConfig` / `DrawerHandleView` / `DrawerColorUtils` | `ext/drawer/` | `drawer-*` 属性与把手视图 | 不要另解析 `drawer-*` |
 
@@ -138,6 +139,7 @@
 | `SettingsSearchIndexTest` | `fragments/settings/` | 搜索排序与禁用扩展过滤 |
 | `PreferenceResetSourceTest` | `fragments/settings/termux/` | 每个设置页都安装长按复位监听（页面清单是「类名 → 路径」映射，移动页面必须同步） |
 | `TerminalActionRunnerTest` / `ShellCommandPaletteTest` / `CommandShortcutsTest` / `ShellCommandShortcutTest` | `commands/` | 动作映射、过滤、快捷键解析与覆盖/取消；`ShellCommandCatalog` 需要 `Context`，当前无单测 |
+| `SessionSwitchAnimatorTest` | `terminal/` | `session-switch-animation` 取值解析（默认 `slide`、大小写、未知值回退）与两个帧的位移：起止位置正确且两帧始终保持一整屏间距 |
 | `ResourceClassNameTest` | `app/src/test/java/com/termux/app/ext/` | 资源文件里写的 `com.termux.*` 类名必须存在（自定义控件标签、`app:fragment`）；移动类后忘记改 XML 会在此失败，而不是真机崩溃 |
 | `ShapeTokenTest` | `app/src/test/java/com/termux/app/widget/` | `dimens.xml` 的形状令牌必须等于 `TerminalDialogStyles` 的 Java 常量（配置默认值在无 `Context` 时只能读常量，两侧不一致会让终端菜单与 MD3 对话框圆角漂移） |
 
@@ -155,6 +157,7 @@
 | 显示终端动作列表 | `TermuxActivity.showCommandPalette()` | 右键、菜单键、多选「更多」、快捷键、`F12` 全部走它；旧 `TerminalMenuDialog` 已删除 |
 | 切换软键盘 | `ShellCommandHost.toggleSoftKeyboard()` → `onToggleSoftKeyboardRequest()` | 直接调 Activity 的私有同名方法会递归 |
 | 实现音量键动作 | `ext.volumekeys.VolumeKeyActions.perform(...)` | 不要在 `TermuxTerminalViewClient` 里再写 `switch (action)` |
+| 切换会话 | `TermuxTerminalSessionActivityClient.switchToSession(forward, animate)` | 手势、快捷键与命令面板传 `animate=true`；抽屉点选与关闭会话后的自动切换不传，直接 `setCurrentSession` |
 | 解析颜色 / 主题引用 | `ColorSchemeColors.resolve` | dialogs、通知、设置页共用 |
 | 取主题色（`?attr/colorPrimary` 等） | `TerminalDialogStyles.themeColor(context, attr, fallback)` | 不要自己 `obtainStyledAttributes` 或用硬编码颜色 |
 | 终端内对话框（菜单、命名、通知历史） | `TerminalDialogBuilder` + `TerminalDialogStyles` | 不要新写 `Dialog` 窗口、按钮栏与尺寸计算 |
