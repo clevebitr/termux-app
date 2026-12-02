@@ -47,7 +47,26 @@ public class CommandShortcutsTest {
         Assert.assertEquals("Ctrl+Alt+F", shortcuts.shortcutFor("search"));
         Assert.assertEquals("Ctrl+Alt+K", shortcuts.shortcutFor(ShellCommandCatalog.ID_TOGGLE_KEYBOARD));
         Assert.assertEquals("Ctrl+Alt+C", shortcuts.shortcutFor(ShellCommandCatalog.ID_NEW_SESSION));
+        Assert.assertEquals("Ctrl+Alt+P", shortcuts.shortcutFor(ShellCommandCatalog.ID_PREVIOUS_SESSION));
+        Assert.assertEquals("Ctrl+Alt+N", shortcuts.shortcutFor(ShellCommandCatalog.ID_NEXT_SESSION));
         Assert.assertNull(shortcuts.shortcutFor("split-vertical"));
+    }
+
+    @Test
+    public void testTheSessionSwitchCommandsAreKnownIds() {
+        Assert.assertTrue(CommandShortcuts.isKnownId(ShellCommandCatalog.ID_PREVIOUS_SESSION));
+        Assert.assertTrue(CommandShortcuts.isKnownId(ShellCommandCatalog.ID_NEXT_SESSION));
+    }
+
+    @Test
+    public void testTheSessionSwitchShortcutsCanBeReboundAndRemoved() {
+        CommandShortcuts rebound = parse("command-shortcuts", "next-session=Ctrl+PageDown");
+        Assert.assertEquals("Ctrl+PageDown", rebound.shortcutFor(ShellCommandCatalog.ID_NEXT_SESSION));
+        Assert.assertEquals("Ctrl+Alt+P", rebound.shortcutFor(ShellCommandCatalog.ID_PREVIOUS_SESSION));
+
+        CommandShortcuts removed = parse("command-shortcuts", "previous-session=,next-session=");
+        Assert.assertNull(removed.shortcutFor(ShellCommandCatalog.ID_PREVIOUS_SESSION));
+        Assert.assertNull(removed.shortcutFor(ShellCommandCatalog.ID_NEXT_SESSION));
     }
 
     @Test

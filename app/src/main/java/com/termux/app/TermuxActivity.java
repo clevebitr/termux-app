@@ -1747,6 +1747,14 @@ public final class TermuxActivity extends AppCompatActivity
             mShellCommandHost.addNamedSession();
             return true;
         }
+        if (mCommandShortcuts.matches(ShellCommandCatalog.ID_PREVIOUS_SESSION, event)) {
+            mShellCommandHost.switchToPreviousSession();
+            return true;
+        }
+        if (mCommandShortcuts.matches(ShellCommandCatalog.ID_NEXT_SESSION, event)) {
+            mShellCommandHost.switchToNextSession();
+            return true;
+        }
 
         for (TerminalMenuAction action : TerminalMenuAction.values()) {
             if (!mCommandShortcuts.matches(action.getId(), event)) continue;

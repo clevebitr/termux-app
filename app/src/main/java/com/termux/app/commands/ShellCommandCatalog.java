@@ -38,12 +38,25 @@ public final class ShellCommandCatalog {
         void addNamedSession();
         /** Toggle the soft keyboard, following the configured soft keyboard behaviour. */
         void toggleSoftKeyboard();
+        /** Show the session that precedes the current one in the sessions list, wrapping at its start. */
+        void switchToPreviousSession();
+        /** Show the session that follows the current one in the sessions list, wrapping at its end. */
+        void switchToNextSession();
+        /**
+         * @return Whether a session other than the current one exists, so that the commands that switch
+         *         sessions are disabled instead of silently doing nothing while the app has a single session.
+         */
+        boolean canSwitchSession();
     }
 
     /** The id of the command that creates a session without a name. */
     public static final String ID_NEW_SESSION = "new-session";
     /** The id of the command that asks for a name and then creates the session. */
     public static final String ID_NEW_NAMED_SESSION = "new-named-session";
+    /** The id of the command that shows the preceding session. */
+    public static final String ID_PREVIOUS_SESSION = "previous-session";
+    /** The id of the command that shows the following session. */
+    public static final String ID_NEXT_SESSION = "next-session";
     /** The id of the command that toggles the soft keyboard. */
     public static final String ID_TOGGLE_KEYBOARD = "toggle-keyboard";
 
@@ -97,6 +110,14 @@ public final class ShellCommandCatalog {
         addPaletteCommand(commands, ID_NEW_NAMED_SESSION,
             context.getString(R.string.command_new_named_session), terminal, shortcuts, true,
             host::addNamedSession);
+        // Switching sessions is only possible while another session exists, so the two commands stay
+        // visible but disabled instead of disappearing, which would make the list jump while a session is
+        // created or closed.
+        boolean canSwitchSession = host.canSwitchSession();
+        addPaletteCommand(commands, ID_PREVIOUS_SESSION, context.getString(R.string.command_previous_session),
+            terminal, shortcuts, canSwitchSession, host::switchToPreviousSession);
+        addPaletteCommand(commands, ID_NEXT_SESSION, context.getString(R.string.command_next_session),
+            terminal, shortcuts, canSwitchSession, host::switchToNextSession);
         addPaletteCommand(commands, ID_TOGGLE_KEYBOARD,
             context.getString(R.string.action_toggle_soft_keyboard), terminal, shortcuts, true,
             host::toggleSoftKeyboard);

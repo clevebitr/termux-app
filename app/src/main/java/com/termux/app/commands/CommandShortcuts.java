@@ -37,7 +37,9 @@ public final class CommandShortcuts {
     public static final String DEFAULT = ID_PALETTE + "=Ctrl+Shift+P,"
         + TerminalMenuAction.SEARCH.getId() + "=Ctrl+Alt+F,"
         + ShellCommandCatalog.ID_TOGGLE_KEYBOARD + "=Ctrl+Alt+K,"
-        + ShellCommandCatalog.ID_NEW_SESSION + "=Ctrl+Alt+C";
+        + ShellCommandCatalog.ID_NEW_SESSION + "=Ctrl+Alt+C,"
+        + ShellCommandCatalog.ID_PREVIOUS_SESSION + "=Ctrl+Alt+P,"
+        + ShellCommandCatalog.ID_NEXT_SESSION + "=Ctrl+Alt+N";
 
     @NonNull
     private final Map<String, String> mShortcuts;
@@ -124,6 +126,8 @@ public final class CommandShortcuts {
         if (id == null) return false;
         if (ShellCommandCatalog.ID_NEW_NAMED_SESSION.equals(id)
             || ShellCommandCatalog.ID_TOGGLE_KEYBOARD.equals(id)
+            || ShellCommandCatalog.ID_PREVIOUS_SESSION.equals(id)
+            || ShellCommandCatalog.ID_NEXT_SESSION.equals(id)
             || ShellCommandCatalog.ID_NEW_SESSION.equals(id)) return true;
         return TerminalMenuAction.valueOfId(id) != null;
     }
