@@ -11,14 +11,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * 目的 — 在终端工具栏的右下角显示当前处于第几个虚拟按键面板，使「左滑可进入更多面板」这件事在界面上可见。
+ * 目的 — 在虚拟按键面板正上方的右上角显示当前处于第几个面板，使「左滑可进入更多面板」这件事在界面上可见，
+ * 而不遮挡按键本身。
  *
  * <p>行为 — 每个面板一个圆点，当前面板的圆点使用激活文字色，其余使用普通文字色并按 {@link #INACTIVE_ALPHA} 降低不
  * 透明度；面板数不大于 1 时由宿主隐藏整个视图。圆点的颜色来自 `extra-keys-foreground` 与
  * `extra-keys-active-foreground`，因此跟随配色方案与 `extra-keys-*` 属性，与按键行的文字观感一致。</p>
  *
  * <p>约束 — 只反映状态，不处理触摸与焦点：宿主负责在面板数、当前页或工具栏可见性变化时调用 {@link #setPanels}
- * 与 {@link #setVisibility}，本视图不自行读取属性。</p>
+ * 与 {@link #setVisibility}，本视图不自行读取属性。圆点叠在终端内容之上，且按宿主布局只占终端底部的一小块，
+ * 不参与终端行列数计算。</p>
  */
 public final class ExtraKeysPanelIndicatorView extends View {
 

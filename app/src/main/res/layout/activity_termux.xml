@@ -292,15 +292,16 @@
             android:background="@color/black"
             android:layout_alignParentBottom="true" />
 
-        <!-- 面板指示器：显示当前处于第几个虚拟按键面板，使左滑进入其它面板可被发现。颜色在代码中取自
-             extra-keys-foreground 与 extra-keys-active-foreground，因此跟随配色方案；视图不拦截触摸。 -->
+        <!-- 面板指示器：显示当前处于第几个虚拟按键面板，使左滑进入其它面板可被发现。位于按键行正上方的
+             右上角，不覆盖按键；颜色在代码中取自 extra-keys-foreground 与 extra-keys-active-foreground，
+             因此跟随配色方案；视图不拦截触摸。 -->
         <com.termux.app.terminal.io.ExtraKeysPanelIndicatorView
             android:id="@+id/terminal_toolbar_panel_indicator"
             android:layout_width="wrap_content"
             android:layout_height="12dp"
-            android:layout_alignBottom="@id/terminal_toolbar_view_pager"
+            android:layout_above="@id/terminal_toolbar_view_pager"
             android:layout_alignParentEnd="true"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="8dp"
             android:layout_marginBottom="2dp"
             android:visibility="gone" />
 
