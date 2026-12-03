@@ -173,6 +173,16 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         return maxRows;
     }
 
+    /**
+     * @param index The index of the panel in the pager.
+     * @return The number of the rows of the extra keys panel at {@code index}, or 0 if the index is out of range,
+     *         so that the toolbar height of the current page can follow the panel it shows.
+     */
+    public int getExtraKeysPanelRowCount(int index) {
+        if (index < 0 || index >= mExtraKeysPanels.size()) return 0;
+        return mExtraKeysPanels.get(index).getMatrix().length;
+    }
+
     @SuppressLint("RtlHardcoded")
     @Override
     public void onTerminalExtraKeyButtonClick(View view, String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean fnDown) {

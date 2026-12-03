@@ -16,6 +16,14 @@ public final class ForkPropertyKeys {
     }
 
     /**
+     * Whether the height of the terminal toolbar follows the number of the rows of the shown extra keys panel,
+     * so that a panel with fewer rows than another one does not leave empty rows below its keys. Default `true`;
+     * set it to `false` to keep the height of the tallest panel, which keeps the number of the terminal rows
+     * stable while the panels are swiped. See {@code TermuxActivity.setTerminalToolbarHeightForPage}.
+     */
+    public static final String EXTRA_KEYS_PANELS_FIT_ROWS = "extra-keys-panels-fit-rows";
+
+    /**
      * The shortcuts of the commands of the command palette, as `id=shortcut` entries separated by commas,
      * like `search=Ctrl+Alt+F,palette=Ctrl+Shift+P`. An entry with an empty shortcut, like `search=`,
      * removes the shortcut of that command. See {@code CommandShortcuts}.

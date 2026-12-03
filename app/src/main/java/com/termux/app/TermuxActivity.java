@@ -57,6 +57,7 @@ import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalFrame;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
+import com.termux.app.terminal.io.ExtraKeysPanelIndicatorView;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
@@ -463,6 +464,8 @@ public final class TermuxActivity extends AppCompatActivity
 
         mShellCommandHost = new ShellCommandHost(this);
         mTerminalActionRunner = new TerminalActionRunner(this);
+
+        mExtraKeysPanelIndicator = findViewById(R.id.terminal_toolbar_panel_indicator);
 
         setTerminalToolbarView(savedInstanceState);
 
@@ -1881,6 +1884,7 @@ public final class TermuxActivity extends AppCompatActivity
 
         terminalToolbarViewPager.setAdapter(new TerminalToolbarViewPager.PageAdapter(this, savedTextInput));
         terminalToolbarViewPager.addOnPageChangeListener(new TerminalToolbarViewPager.OnPageChangeListener(this, terminalToolbarViewPager));
+        updateExtraKeysPanelIndicator();
     }
 
     /**
@@ -1901,17 +1905,91 @@ public final class TermuxActivity extends AppCompatActivity
         // The current page may not exist anymore if the number of the panels decreased.
         if (terminalToolbarViewPager.getCurrentItem() >= adapter.getCount())
             terminalToolbarViewPager.setCurrentItem(adapter.getCount() - 1, false);
+
+        // The number of the panels changed, so the number of the dots and the height of the page must follow.
+        setTerminalToolbarHeightForPage(terminalToolbarViewPager.getCurrentItem());
+        updateExtraKeysPanelIndicator();
     }
 
     private void setTerminalToolbarHeight() {
         final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
         if (terminalToolbarViewPager == null) return;
 
+        setTerminalToolbarHeightForPage(terminalToolbarViewPager.getCurrentItem());
+    }
+
+    /**
+     * 目的 — 让工具栏高度跟随当前页的行数，避免只有两行的面板在按最大行数算出的高度里留出空白。
+     *
+     * <p>行为 — 按当前页对应面板的行数设置高度；当前页为文本输入页、面板数不足或
+     * `extra-keys-panels-fit-rows` 为 `false` 时，回退到所有面板中的最大行数，即此前的行为。行高仍是
+     * {@link #mTerminalToolbarDefaultHeight} 乘以 `terminal-toolbar-height` 的倍率。</p>
+     *
+     * <p>约束 — 高度变化会改变终端可视区域并触发一次 `SIGWINCH`，因此同一属性可关闭自适应以换取滑动时
+     * 行列数稳定；本方法只在高度确实变化时重新设置布局参数。</p>
+     */
+    public void setTerminalToolbarHeightForPage(int page) {
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null || mTermuxTerminalExtraKeys == null) return;
+
+        int rows = mTermuxTerminalExtraKeys.getExtraKeysPanelsMaxRows();
+        int panelCount = mTermuxTerminalExtraKeys.getExtraKeysPanelCount();
+        if (shouldFitExtraKeysPanelRows() && page >= 0 && page < panelCount) {
+            rows = mTermuxTerminalExtraKeys.getExtraKeysPanelRowCount(page);
+        }
+
         ViewGroup.LayoutParams layoutParams = terminalToolbarViewPager.getLayoutParams();
-        layoutParams.height = Math.round(mTerminalToolbarDefaultHeight *
-            mTermuxTerminalExtraKeys.getExtraKeysPanelsMaxRows() *
+        int height = Math.round(mTerminalToolbarDefaultHeight * rows *
             mProperties.getTerminalToolbarHeightScaleFactor());
+        if (layoutParams.height == height) return;
+
+        layoutParams.height = height;
         terminalToolbarViewPager.setLayoutParams(layoutParams);
+    }
+
+    /**
+     * @return Whether the height of the toolbar follows the number of the rows of the shown panel, which is the
+     *         `extra-keys-panels-fit-rows` property, default {@code true}.
+     */
+    private boolean shouldFitExtraKeysPanelRows() {
+        Properties properties = ForkProperties.readTermuxProperties();
+        if (properties == null) return true;
+        return ForkProperties.getBoolean(properties, ForkPropertyKeys.EXTRA_KEYS_PANELS_FIT_ROWS, true);
+    }
+
+    /**
+     * Called when the toolbar shows another page, so that the height and the panel indicator follow it. The update is
+     * posted, since a page change is also dispatched while the pager lays out its children, where a new height of the
+     * pager itself would be ignored.
+     */
+    public void onTerminalToolbarPageSelected(int page) {
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null) return;
+
+        terminalToolbarViewPager.post(() -> {
+            setTerminalToolbarHeightForPage(page);
+            updateExtraKeysPanelIndicator();
+        });
+    }
+
+    /**
+     * Show the dots of the panel indicator when more than one panel exists and an extra keys page is shown, and
+     * mark the shown panel. The dots are hidden for the text input page, which has no panel of its own, and while
+     * the toolbar is hidden.
+     */
+    private void updateExtraKeysPanelIndicator() {
+        if (mExtraKeysPanelIndicator == null || mTermuxTerminalExtraKeys == null) return;
+
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null) return;
+
+        int panelCount = mTermuxTerminalExtraKeys.getExtraKeysPanelCount();
+        int page = terminalToolbarViewPager.getCurrentItem();
+        boolean visible = terminalToolbarViewPager.getVisibility() == View.VISIBLE
+            && panelCount > 1 && page < panelCount;
+
+        mExtraKeysPanelIndicator.setPanels(panelCount, page);
+        mExtraKeysPanelIndicator.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     public void toggleTerminalToolbar() {
@@ -1938,6 +2016,7 @@ public final class TermuxActivity extends AppCompatActivity
             // Focus the text input view if just revealed.
             findViewById(R.id.terminal_toolbar_text_input).requestFocus();
         }
+        updateExtraKeysPanelIndicator();
     }
 
     /**
@@ -2184,6 +2263,12 @@ public final class TermuxActivity extends AppCompatActivity
 
     /** The text color applied to the extra keys view buttons and the terminal toolbar text input view. */
     private int mExtraKeysTextColor = ExtraKeysView.DEFAULT_BUTTON_TEXT_COLOR;
+    /**
+     * The dots that show which extra keys panel is shown, or {@code null} if the layout has no indicator. The
+     * view is decoration only, the panels themselves are created by {@link TerminalToolbarViewPager}.
+     */
+    @Nullable
+    private ExtraKeysPanelIndicatorView mExtraKeysPanelIndicator;
 
     /** Get the {@link ExtraKeysView} of each extra keys panel that is currently created, if any. */
     public List<ExtraKeysView> getExtraKeysViews() {
@@ -2254,6 +2339,11 @@ public final class TermuxActivity extends AppCompatActivity
         // The text color is also used by the terminal toolbar text input view, whose text color is
         // hardcoded to white in the layout and would not be visible if the toolbar background is light.
         mExtraKeysTextColor = textColor;
+
+        // The panel indicator uses the colors of the extra keys text, so that it follows the color scheme and the
+        // `extra-keys-foreground` and `extra-keys-active-foreground` properties like the buttons do.
+        if (mExtraKeysPanelIndicator != null)
+            mExtraKeysPanelIndicator.setColors(textColor, activeTextColor);
 
         extraKeysView.setButtonColors(textColor, activeTextColor, backgroundColor, activeBackgroundColor);
         extraKeysView.setButtonTileColors(tileBackgroundColor, tileActiveBackgroundColor);
