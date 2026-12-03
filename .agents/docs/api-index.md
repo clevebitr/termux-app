@@ -179,4 +179,4 @@
 | `TerminalDialogBuilder` | `widget/TerminalDialogBuilder.java` | 终端内对话框的窗口、标题、自动滚动正文（`setScrollable(false)` 供自带列表的调用方关闭）、按钮栏与尺寸限制（`Style` 描述配色与半径） | 不要新写 `Dialog` + `setLayout` + 透明窗口背景的组合 |
 | `TerminalTextInputDialog` | `widget/TerminalTextInputDialog.java` | 跟随终端配色的单行文本输入（重命名/新建命名会话） | 不要回到只读模块的 `TextInputDialogUtils` |
 | `ThemeOverlay.Termux.Dialog` / `TermuxAlertDialogStyle` | `res/values/themes.xml` | 平台与 Material 3 对话框的圆角与按钮样式 | 不要再设 `shapeAppearanceOverlay` 试图改对话框圆角（对话框读 `alertDialogStyle` 的 `shapeAppearance`） |
-| `TermuxActivityRootView.WindowInsetsListener` | `terminal/TermuxActivityRootView.java` | 记录状态栏高度，其余 inset 交给根布局的 `fitsSystemWindows` | 不要在 inset 监听器里 `setPadding`：每次调用都会 `requestLayout`，键盘弹起时会与底部 margin 校正互相触发而闪烁（DECISIONS #22）；刘海模式见 `TermuxActivity.setDisplayCutoutMode()` |
+| `TermuxActivityRootView.WindowInsetsListener` | `terminal/TermuxActivityRootView.java` | 记录状态栏高度，其余 inset 交给根布局的 `fitsSystemWindows` | 不要在 inset 监听器里 `setPadding`：每次调用都会 `requestLayout`，键盘弹起时会与底部 margin 校正互相触发而闪烁；刘海模式见 `TermuxActivity.setDisplayCutoutMode()` |
