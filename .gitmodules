@@ -1,3 +1,0 @@
-[submodule "app_new"]
-	path = app_new
-	url = https://github.com/clevebitr/termux-app-shell.git

@@ -1,4 +1,1 @@
 include ':app', ':termux-shared', ':terminal-emulator', ':terminal-view'
-
-// 新外壳原型已于 2026-11-23 冻结，源码迁至独立仓库，并以子模块 app_new 引用；该原型不参与本仓库的构建。
-// 子模块自身是完整的 Gradle 工程，构建方式见 app_new/README.md。本仓库只交付真实应用 :app。
