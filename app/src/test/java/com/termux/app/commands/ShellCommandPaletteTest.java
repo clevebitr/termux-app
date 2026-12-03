@@ -57,4 +57,40 @@ public class ShellCommandPaletteTest {
         ShellCommandPalette.filter(all(), out, "nothing-matches");
         assertTrue(out.isEmpty());
     }
+
+    @Test
+    public void selectionMovesOneRowAndStaysInsideTheList() {
+        assertEquals(1, ShellCommandPalette.moveSelection(0, 1, 3));
+        assertEquals(2, ShellCommandPalette.moveSelection(2, 1, 3));
+        assertEquals(0, ShellCommandPalette.moveSelection(0, -1, 3));
+        assertEquals(-1, ShellCommandPalette.moveSelection(0, 1, 0));
+    }
+
+    @Test
+    public void selectionMovesByAPageAndToTheEnds() {
+        assertEquals(8, ShellCommandPalette.moveSelection(0, 8, 20));
+        assertEquals(19, ShellCommandPalette.moveSelection(5, Integer.MAX_VALUE, 20));
+        assertEquals(0, ShellCommandPalette.moveSelection(5, Integer.MIN_VALUE, 20));
+    }
+
+    @Test
+    public void disabledCommandsAreClampedAway() {
+        assertEquals(-1, ShellCommandPalette.clampSelection(3, 0));
+        assertEquals(0, ShellCommandPalette.clampSelection(-2, 3));
+        assertEquals(2, ShellCommandPalette.clampSelection(9, 3));
+    }
+
+    @Test
+    public void selectionStartsAtTheFirstCommandThatCanRun() {
+        List<ShellCommand> commands = Arrays.asList(
+            new ShellCommand("first", "First", "Terminal", null, false, () -> { }),
+            command("second", "Second", null),
+            command("third", "Third", null));
+        assertEquals(1, ShellCommandPalette.firstEnabledPosition(commands));
+
+        List<ShellCommand> onlyDisabled = Collections.singletonList(
+            new ShellCommand("first", "First", "Terminal", null, false, () -> { }));
+        assertEquals(0, ShellCommandPalette.firstEnabledPosition(onlyDisabled));
+        assertEquals(0, ShellCommandPalette.firstEnabledPosition(Collections.emptyList()));
+    }
 }

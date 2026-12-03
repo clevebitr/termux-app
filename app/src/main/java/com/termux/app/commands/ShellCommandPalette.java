@@ -31,6 +31,7 @@ import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.widget.ColorSchemeColors;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
+import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TextStyle;
 
@@ -52,6 +53,13 @@ import java.util.Locale;
  * hidden, so that the user can tell why nothing happens when it is picked. While the dialog is open it also
  * takes the shortcut of a command and runs it, which makes the shortcuts that are shown in the list usable
  * without closing the palette.</p>
+ *
+ * <p>The keyboard drives the whole palette without closing it. The focus stays in the filter, so that a query can
+ * always be typed, while the arrow keys, the page keys and {@code Home}/{@code End} move the selection and
+ * {@code Enter} runs the selected command. {@code Tab} hands the focus to the list, where the vim bindings of the
+ * keyboard navigation apply like in the other lists, and {@code Tab} again hands it back. The selected row is filled
+ * with the accent color, because the list draws no selector of its own and a selection that the keyboard moved to
+ * would otherwise be invisible.</p>
  */
 public final class ShellCommandPalette {
 
@@ -113,9 +121,15 @@ public final class ShellCommandPalette {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final List<ShellCommand> filtered = new ArrayList<>(commands);
-        final CommandAdapter adapter = new CommandAdapter(activity, filtered, foreground, accent);
+        final Selection selection = new Selection();
+        selection.index = firstEnabledPosition(filtered);
+        final CommandAdapter adapter = new CommandAdapter(activity, filtered, selection, foreground, accent);
         list.setAdapter(adapter);
         list.setFocusable(true);
+        // The list is reachable only with the keyboard, so it must be able to take the focus while the window is
+        // still in touch mode, which is the case when the palette was opened from a tapped button or from the
+        // terminal menu. Without this the first Tab would be ignored.
+        list.setFocusableInTouchMode(true);
 
         NavigationKeymap keymap = activity instanceof TermuxActivity
             ? ((TermuxActivity) activity).getNavigationKeymap() : NavigationKeymap.defaults();
@@ -129,15 +143,7 @@ public final class ShellCommandPalette {
             .setScrollable(false)
             .show();
 
-        Runnable executeFirst = () -> {
-            for (ShellCommand command : filtered) {
-                if (command.enabled) {
-                    dialog.dismiss();
-                    command.execute();
-                    return;
-                }
-            }
-        };
+        Runnable executeSelection = () -> executeSelected(dialog, filtered, selection);
 
         list.setOnItemClickListener((parent, view, position, id) -> {
             ShellCommand command = filtered.get(position);
@@ -154,7 +160,9 @@ public final class ShellCommandPalette {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 filter(commands, filtered, s == null ? "" : s.toString());
-                adapter.notifyDataSetChanged();
+                // The query decides which rows exist, so the selection starts again at the first row that can run
+                // instead of pointing at a row that the filter removed.
+                selectRow(list, adapter, selection, firstEnabledPosition(filtered));
                 empty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
                 setListHeight(activity, list, filtered.size());
             }
@@ -165,7 +173,7 @@ public final class ShellCommandPalette {
         });
 
         input.setOnEditorActionListener((view, actionId, event) -> {
-            executeFirst.run();
+            executeSelection.run();
             return true;
         });
 
@@ -182,68 +190,185 @@ public final class ShellCommandPalette {
             }
             return false;
         };
-        // Tab moves the focus between the filter and the list, so that the vim keys of the list cannot swallow
-        // the text that the user wants to type into the filter.
-        View.OnKeyListener vimListener = (view, keyCode, event) -> {
+
+        // While the filter has the focus the movement keys move the selection instead of the text cursor, which
+        // keeps the query editable and the selection reachable without switching the focus back and forth.
+        View.OnKeyListener filterListener = (view, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (keyCode == KeyEvent.KEYCODE_TAB) {
+                    // Tab hands the focus to the list, where the arrows and the vim bindings select a row.
+                    list.requestFocus();
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                    executeSelection.run();
+                    return true;
+                }
+
+                Integer rows = rowsForKeyCode(keyCode);
+                if (rows != null) {
+                    selectRow(list, adapter, selection, moveSelection(selection.index, rows, filtered.size()));
+                    return true;
+                }
+            }
+            return shortcutListener.onKey(view, keyCode, event);
+        };
+
+        // Tab moves the focus back to the filter, so that the vim keys of the list cannot swallow the text that
+        // the user wants to type.
+        View.OnKeyListener listListener = (view, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+
             if (keyCode == KeyEvent.KEYCODE_TAB) {
                 input.requestFocus();
                 return true;
             }
 
             String id = listMatcher.onKeyEvent(event);
-            if (id == null) return false;
-
-            int count = filtered.size();
-            int position = Math.max(0, list.getSelectedItemPosition());
-            switch (id) {
-                case NavigationKeymap.ID_LIST_DOWN:
-                    list.setSelection(Math.min(count - 1, position + 1));
-                    return true;
-                case NavigationKeymap.ID_LIST_UP:
-                    list.setSelection(Math.max(0, position - 1));
-                    return true;
-                case NavigationKeymap.ID_LIST_TOP:
-                    list.setSelection(0);
-                    return true;
-                case NavigationKeymap.ID_LIST_BOTTOM:
-                    list.setSelection(count - 1);
-                    return true;
-                case NavigationKeymap.ID_LIST_PAGE_DOWN:
-                    list.setSelection(Math.min(count - 1, position + 8));
-                    return true;
-                case NavigationKeymap.ID_LIST_PAGE_UP:
-                    list.setSelection(Math.max(0, position - 8));
-                    return true;
-                case NavigationKeymap.ID_LIST_OPEN:
-                    if (count > 0)
-                        list.performItemClick(list, position, adapter.getItemId(position));
-                    return true;
-                case NavigationKeymap.ID_LIST_BACK:
-                    dialog.dismiss();
-                    return true;
-                default:
-                    return false;
+            if (id != null) {
+                int count = filtered.size();
+                switch (id) {
+                    case NavigationKeymap.ID_LIST_DOWN:
+                        selectRow(list, adapter, selection, moveSelection(selection.index, 1, count));
+                        return true;
+                    case NavigationKeymap.ID_LIST_UP:
+                        selectRow(list, adapter, selection, moveSelection(selection.index, -1, count));
+                        return true;
+                    case NavigationKeymap.ID_LIST_TOP:
+                        selectRow(list, adapter, selection, 0);
+                        return true;
+                    case NavigationKeymap.ID_LIST_BOTTOM:
+                        selectRow(list, adapter, selection, count - 1);
+                        return true;
+                    case NavigationKeymap.ID_LIST_PAGE_DOWN:
+                        selectRow(list, adapter, selection,
+                            moveSelection(selection.index, MAX_VISIBLE_ROWS, count));
+                        return true;
+                    case NavigationKeymap.ID_LIST_PAGE_UP:
+                        selectRow(list, adapter, selection,
+                            moveSelection(selection.index, -MAX_VISIBLE_ROWS, count));
+                        return true;
+                    case NavigationKeymap.ID_LIST_OPEN:
+                        executeSelection.run();
+                        return true;
+                    case NavigationKeymap.ID_LIST_BACK:
+                        dialog.dismiss();
+                        return true;
+                    default:
+                        break;
+                }
             }
-        };
 
-        input.setOnKeyListener((view, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_TAB) {
-                list.requestFocus();
+            Integer rows = rowsForKeyCode(keyCode);
+            if (rows != null) {
+                selectRow(list, adapter, selection, moveSelection(selection.index, rows, filtered.size()));
                 return true;
             }
+
             return shortcutListener.onKey(view, keyCode, event);
-        });
-        list.setOnKeyListener((view, keyCode, event) ->
-            vimListener.onKey(view, keyCode, event) || shortcutListener.onKey(view, keyCode, event));
+        };
+
+        input.setOnKeyListener(filterListener);
+        list.setOnKeyListener(listListener);
+
+        selectRow(list, adapter, selection, selection.index);
 
         input.requestFocus();
+        // A hardware keyboard types into the filter directly and moves the selection with the keys, while a raised
+        // soft keyboard lets the input method take Tab and the movement keys. The window still resizes for the
+        // keyboard, so that a keyboard that is raised by the user afterwards does not cover the list.
+        boolean hardwareKeyboard = KeyboardUtils.isHardKeyboardConnected(activity);
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE |
+                (hardwareKeyboard ? 0 : WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE));
         }
-        InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+        if (!hardwareKeyboard) {
+            InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    /** The index of the row that the keyboard selection of an open palette is on. */
+    private static final class Selection {
+        int index;
+    }
+
+    /**
+     * Move the selection of an open palette to {@code position}, clamp it to the list, scroll it into view and
+     * redraw the rows so that the selected one is the only one that is highlighted.
+     */
+    private static void selectRow(@NonNull ListView list, @NonNull CommandAdapter adapter,
+                                  @NonNull Selection selection, int position) {
+        selection.index = clampSelection(position, adapter.getCount());
+        if (selection.index >= 0) list.setSelection(selection.index);
+        adapter.notifyDataSetChanged();
+    }
+
+    /**
+     * Run the selected command of an open palette, or the first command that can run if the selection does not
+     * point at a command that can, so that the enter key works before the selection was ever moved.
+     */
+    private static void executeSelected(@NonNull Dialog dialog, @NonNull List<ShellCommand> commands,
+                                        @NonNull Selection selection) {
+        ShellCommand selected = selection.index >= 0 && selection.index < commands.size()
+            ? commands.get(selection.index) : null;
+        if (selected != null && selected.enabled) {
+            dialog.dismiss();
+            selected.execute();
+            return;
+        }
+
+        for (ShellCommand command : commands) {
+            if (!command.enabled) continue;
+            dialog.dismiss();
+            command.execute();
+            return;
+        }
+    }
+
+    /** @return {@code position} limited to {@code [0, count)}, or -1 for an empty list. */
+    static int clampSelection(int position, int count) {
+        if (count <= 0) return -1;
+        return Math.max(0, Math.min(count - 1, position));
+    }
+
+    /** @return The position that is {@code delta} rows away from {@code position}, clamped to the list. */
+    static int moveSelection(int position, int delta, int count) {
+        if (count <= 0) return -1;
+        long target = (long) Math.max(0, position) + delta;
+        return (int) Math.max(0, Math.min(count - 1, target));
+    }
+
+    /**
+     * @return The position of the first command that can run, or 0 when none can, so that the selection of a
+     *         palette that only shows disabled commands still points at its first row.
+     */
+    static int firstEnabledPosition(@NonNull List<ShellCommand> commands) {
+        for (int index = 0; index < commands.size(); index++) {
+            if (commands.get(index).enabled) return index;
+        }
+        return 0;
+    }
+
+    /** @return The rows that a movement key moves the selection by, or {@code null} for keys that do not move it. */
+    @Nullable
+    private static Integer rowsForKeyCode(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return 1;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return -1;
+            case KeyEvent.KEYCODE_PAGE_DOWN:
+                return MAX_VISIBLE_ROWS;
+            case KeyEvent.KEYCODE_PAGE_UP:
+                return -MAX_VISIBLE_ROWS;
+            case KeyEvent.KEYCODE_MOVE_END:
+                return Integer.MAX_VALUE;
+            case KeyEvent.KEYCODE_MOVE_HOME:
+                return Integer.MIN_VALUE;
+            default:
+                return null;
+        }
     }
 
     /** @return The text color of the palette, which is the foreground color of the color scheme. */
@@ -342,13 +467,16 @@ public final class ShellCommandPalette {
         private final Activity mActivity;
         @NonNull
         private final List<ShellCommand> mCommands;
+        @NonNull
+        private final Selection mSelection;
         private final int mForegroundColor;
         private final int mAccentColor;
 
         CommandAdapter(@NonNull Activity activity, @NonNull List<ShellCommand> commands,
-                       int foregroundColor, int accentColor) {
+                       @NonNull Selection selection, int foregroundColor, int accentColor) {
             mActivity = activity;
             mCommands = commands;
+            mSelection = selection;
             mForegroundColor = foregroundColor;
             mAccentColor = accentColor;
         }
@@ -391,6 +519,9 @@ public final class ShellCommandPalette {
 
             holder.title.setText(command.title);
             holder.category.setText(command.category);
+            // The selection is a state of the row instead of the selector of the list, so that it is drawn for a
+            // keyboard selection in touch mode too.
+            holder.row.setSelected(position == mSelection.index);
 
             if (command.shortcut == null || command.shortcut.isEmpty()) {
                 holder.shortcut.setVisibility(View.GONE);
@@ -415,7 +546,7 @@ public final class ShellCommandPalette {
                 TerminalDialogStyles.dp(mActivity, ROW_PADDING_VERTICAL_DP),
                 TerminalDialogStyles.dp(mActivity, ROW_PADDING_HORIZONTAL_DP),
                 TerminalDialogStyles.dp(mActivity, ROW_PADDING_VERTICAL_DP));
-            row.setBackground(TerminalDialogStyles.createRowBackground(mActivity, mAccentColor));
+            row.setBackground(TerminalDialogStyles.createSelectableRowBackground(mActivity, mAccentColor));
 
             LinearLayout texts = new LinearLayout(mActivity);
             texts.setOrientation(LinearLayout.VERTICAL);

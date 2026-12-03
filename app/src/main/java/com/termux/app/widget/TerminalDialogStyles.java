@@ -143,6 +143,51 @@ public final class TerminalDialogStyles {
     }
 
     /**
+     * 目的 — 为可被键盘选中的对话框行提供可见的选中态。
+     *
+     * <p>行为 — 状态为 {@code state_selected} 时以强调色淡填充并描边 1dp，按下时填充加深；其余状态透明。选中态由
+     * 调用方通过 {@code View.setSelected(boolean)} 切换，因此同一个行视图可以在选中与普通之间切换而无需重建背景。</p>
+     *
+     * <p>约束 — 只用于自行绘制行、不依赖 {@code ListView} 选择器的高亮；行内的文字颜色是纯色，不随选中态变化，
+     * 需要更强对比时由调用方另行调整透明度。</p>
+     */
+    @NonNull
+    public static StateListDrawable createSelectableRowBackground(@NonNull Context context, int accentColor) {
+        return createSelectableRowBackground(context, accentColor, ROW_CORNER_DP);
+    }
+
+    /**
+     * 目的 — 同 {@link #createSelectableRowBackground(Context, int)}，但由调用方给定圆角半径。
+     *
+     * <p>行为 — 与 {@link #createRowBackground(Context, int, int)} 的按下态一致，另加 {@code state_selected} 的
+     * 淡填充与描边。</p>
+     *
+     * <p>约束 — 调用方必须自行维护选中项的唯一性与可见性，本方法不处理滚动与焦点。</p>
+     */
+    @NonNull
+    public static StateListDrawable createSelectableRowBackground(@NonNull Context context, int accentColor,
+                                                                 int cornerRadiusDp) {
+        StateListDrawable background = new StateListDrawable();
+
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setShape(GradientDrawable.RECTANGLE);
+        pressed.setCornerRadius(dp(context, cornerRadiusDp));
+        pressed.setColor(withAlpha(accentColor, 0.30f));
+
+        GradientDrawable selected = new GradientDrawable();
+        selected.setShape(GradientDrawable.RECTANGLE);
+        selected.setCornerRadius(dp(context, cornerRadiusDp));
+        selected.setColor(withAlpha(accentColor, 0.16f));
+        selected.setStroke(Math.max(1, dp(context, 1)), withAlpha(accentColor, 0.65f));
+
+        background.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        background.addState(new int[]{android.R.attr.state_selected}, selected);
+        background.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
+
+        return background;
+    }
+
+    /**
      * @return A text view for a row of a dialog, with the given font size and the monospace font if
      *         {@code monospace} is set.
      */
