@@ -11,16 +11,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * 目的 — 在虚拟按键面板正上方的右上角显示当前处于第几个面板，使「左滑可进入更多面板」这件事在界面上可见，
- * 而不遮挡按键本身。
+ * 目的 — 在面板切换后短暂显示当前处于第几个虚拟按键面板，使「左滑可进入更多面板」这件事可被发现，同时不
+ * 常驻占用终端或按键的像素。
  *
  * <p>行为 — 每个面板一个圆点，当前面板的圆点使用激活文字色，其余使用普通文字色并按 {@link #INACTIVE_ALPHA} 降低不
- * 透明度；面板数不大于 1 时由宿主隐藏整个视图。圆点的颜色来自 `extra-keys-foreground` 与
- * `extra-keys-active-foreground`，因此跟随配色方案与 `extra-keys-*` 属性，与按键行的文字观感一致。</p>
+ * 透明度。宿主在页切换后调用 {@link #flash()}：圆点淡入，停留 {@link #VISIBLE_MILLIS} 后淡出并隐藏；连续切换
+ * 会重新计时。圆点的颜色来自 `extra-keys-foreground` 与 `extra-keys-active-foreground`，因此跟随配色方案与
+ * `extra-keys-*` 属性，与按键行的文字观感一致。</p>
  *
  * <p>约束 — 只反映状态，不处理触摸与焦点：宿主负责在面板数、当前页或工具栏可见性变化时调用 {@link #setPanels}
- * 与 {@link #setVisibility}，本视图不自行读取属性。圆点叠在终端内容之上，且按宿主布局只占终端底部的一小块，
- * 不参与终端行列数计算。</p>
+ * 与 {@link #hideNow()}，本视图不自行读取属性。圆点在淡入期间叠在终端内容之上，不参与终端行列数计算。</p>
  */
 public final class ExtraKeysPanelIndicatorView extends View {
 
@@ -32,9 +32,17 @@ public final class ExtraKeysPanelIndicatorView extends View {
     private static final float INSET_DP = 1;
     /** The opacity of the dots of the panels that are not shown, which keeps them visible on any background. */
     private static final float INACTIVE_ALPHA = 0.40f;
+    /** How long the dots stay after a page change before they fade out. */
+    private static final long VISIBLE_MILLIS = 1200;
+    private static final long FADE_IN_MILLIS = 120;
+    private static final long FADE_OUT_MILLIS = 260;
 
     @NonNull
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Fades the dots out and hides them, which the host reschedules on every page change. */
+    @NonNull
+    private final Runnable mFadeOutRunnable = () -> animate().alpha(0f).setDuration(FADE_OUT_MILLIS)
+        .withEndAction(() -> setVisibility(GONE)).start();
 
     private int mPanelCount;
     private int mSelectedIndex;
@@ -56,6 +64,43 @@ public final class ExtraKeysPanelIndicatorView extends View {
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    /**
+     * Show the dots for {@link #VISIBLE_MILLIS}, then fade them out, so that a page change is visible without the
+     * dots taking space from the terminal or the keys while nothing changes.
+     *
+     * <p>The dots of an indicator that is already shown are not faded in again, so that swiping through the panels
+     * quickly does not flash them.</p>
+     *
+     * <p>Does nothing when there is no panel to mark, which the host does not do, but keeps a stale call harmless.</p>
+     */
+    public void flash() {
+        if (mPanelCount <= 1) {
+            hideNow();
+            return;
+        }
+
+        removeCallbacks(mFadeOutRunnable);
+        animate().cancel();
+
+        boolean appears = getVisibility() != VISIBLE;
+        setVisibility(VISIBLE);
+        if (appears) {
+            setAlpha(0f);
+            animate().alpha(1f).setDuration(FADE_IN_MILLIS).start();
+        } else {
+            setAlpha(1f);
+        }
+        postDelayed(mFadeOutRunnable, VISIBLE_MILLIS);
+    }
+
+    /** Hide the dots at once, like when the toolbar or the page no longer shows an extra keys panel. */
+    public void hideNow() {
+        removeCallbacks(mFadeOutRunnable);
+        animate().cancel();
+        setAlpha(1f);
+        setVisibility(GONE);
     }
 
     /**

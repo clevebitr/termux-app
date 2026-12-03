@@ -70,9 +70,10 @@
 | `TerminalSplitScreenController` | `ext/split/TerminalSplitScreenController.java` | 分屏状态与两窗格布局 | 不要在 Activity 里直接算分屏布局参数 |
 | `TerminalViewClient` 输入法钩子 | `terminal-view/TerminalViewClient.java`（只读模块，需求方已豁免） | `getInputType`/`getImeOptions` 默认返回入参，`TerminalView` 用它覆盖 `EditorInfo` | 不要在 `app/` 里另做 EditorInfo 注入；默认实现必须保持透传 |
 | `TermuxTerminalFrame` | `terminal/TermuxTerminalFrame.java` | 包装 `TerminalView`；按 `SecondaryButtonBehaviour`（`mouse-right-click` 属性）决定右键转发还是打开面板 | 不要去改只读模块的 `TerminalView`；行为由 `TermuxActivity.applySecondaryButtonBehaviour()` 注入 |
-| `ExtraKeysPanelIndicatorView` | `terminal/io/ExtraKeysPanelIndicatorView.java` | 虚拟按键面板的圆点指示：`setPanels(panelCount, selected)`、`setColors(textColor, activeTextColor)` | 不要另写一份页码/圆点绘制；颜色必须由 `TermuxActivity.setExtraKeysViewColors` 传入 |
+| `ExtraKeysPanelIndicatorView` | `terminal/io/ExtraKeysPanelIndicatorView.java` | 虚拟按键面板的圆点指示：`setPanels(panelCount, selected)`、`setColors(textColor, activeTextColor)`、`flash()`（淡入后 1.2 秒淡出）、`hideNow()` | 不要另写一份页码/圆点绘制或淡出计时；颜色必须由 `TermuxActivity.setExtraKeysViewColors` 传入 |
 | `TermuxTerminalExtraKeys.getExtraKeysPanelRowCount` | `terminal/io/TermuxTerminalExtraKeys.java` | 单个面板的行数，供工具栏高度跟随当前面板 | 不要用 `getExtraKeysPanels().get(i).getMatrix().length` 在别处重算 |
 | `TermuxActivity.setTerminalToolbarHeightForPage` / `onTerminalToolbarPageSelected` | `TermuxActivity.java` | 按当前页的面板行数设置工具栏高度、更新面板指示；`extra-keys-panels-fit-rows` 为 `false` 时回退最大行数 | 不要在页面切换处直接改 `ViewPager` 高度或另算圆点可见性 |
+| `maybeShowExtraKeysPanelsHint` | `TermuxActivity.java` | 首次遇到多面板时提示一次滑动切换，记录在 `termux-ui-hints` 偏好 | 不要为提示另建偏好文件或每次启动都提示 |
 | `TermuxSessionsListViewController` | `ext/drawer/TermuxSessionsListViewController.java` | 抽屉会话列表适配器（依赖 `TerminalDrawerController`） | 不要另写会话列表行布局逻辑 |
 | `TermuxTerminalViewClient` | `terminal/TermuxTerminalViewClient.java` | 终端视图事件（按键、软键盘、颜色、属性重载）与 `resolveInputType()` 输入类型判定 | 不要另写「切换软键盘」实现，用 `onToggleSoftKeyboardRequest()`；不要另拼 `InputType` 常量 |
 | `TerminalPaneHost` / `TwoPaneTerminalLayout` | `terminal/layout/` | 窗格宿主抽象：窗格数量、每个窗格的视图与客户端、活动窗格、按会话查窗格 | 不要直接持有 `TerminalView[]` 与活动索引；会话 attach/detach 与视图创建仍由活动负责 |

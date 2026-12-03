@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.hardware.input.InputManager;
@@ -381,6 +382,11 @@ public final class TermuxActivity extends AppCompatActivity
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
+
+    /** The preferences file that remembers the hints that were already shown, so that they are shown once. */
+    private static final String PREFS_UI_HINTS = "termux-ui-hints";
+    /** Whether the hint about swiping the extra keys panels was already shown. */
+    private static final String PREF_EXTRA_KEYS_PANELS_HINT_SHOWN = "extra_keys_panels_hint_shown";
 
     /** The keys of the state of the split screen, which is restored after the activity was recreated. */
     private static final String ARG_SPLIT_SCREEN_ENABLED = "split_screen_enabled";
@@ -1884,7 +1890,8 @@ public final class TermuxActivity extends AppCompatActivity
 
         terminalToolbarViewPager.setAdapter(new TerminalToolbarViewPager.PageAdapter(this, savedTextInput));
         terminalToolbarViewPager.addOnPageChangeListener(new TerminalToolbarViewPager.OnPageChangeListener(this, terminalToolbarViewPager));
-        updateExtraKeysPanelIndicator();
+        updateExtraKeysPanelIndicator(false);
+        maybeShowExtraKeysPanelsHint();
     }
 
     /**
@@ -1908,7 +1915,7 @@ public final class TermuxActivity extends AppCompatActivity
 
         // The number of the panels changed, so the number of the dots and the height of the page must follow.
         setTerminalToolbarHeightForPage(terminalToolbarViewPager.getCurrentItem());
-        updateExtraKeysPanelIndicator();
+        updateExtraKeysPanelIndicator(false);
     }
 
     private void setTerminalToolbarHeight() {
@@ -1968,16 +1975,17 @@ public final class TermuxActivity extends AppCompatActivity
 
         terminalToolbarViewPager.post(() -> {
             setTerminalToolbarHeightForPage(page);
-            updateExtraKeysPanelIndicator();
+            updateExtraKeysPanelIndicator(true);
         });
     }
 
     /**
-     * Show the dots of the panel indicator when more than one panel exists and an extra keys page is shown, and
-     * mark the shown panel. The dots are hidden for the text input page, which has no panel of its own, and while
-     * the toolbar is hidden.
+     * 目的 — 同步面板指示的圆点状态，并在页面切换后短暂显示它，使指示不常驻、静止时既不挡终端也不占按键。
+     *
+     * <p>行为 — 总是同步圆点的数量与当前页；面板数不大于 1、当前页是文本输入页或工具栏隐藏时立即隐藏，
+     * 否则仅在 {@code flash} 为真时淡入，并在 1.2 秒后淡出。</p>
      */
-    private void updateExtraKeysPanelIndicator() {
+    private void updateExtraKeysPanelIndicator(boolean flash) {
         if (mExtraKeysPanelIndicator == null || mTermuxTerminalExtraKeys == null) return;
 
         final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
@@ -1985,11 +1993,38 @@ public final class TermuxActivity extends AppCompatActivity
 
         int panelCount = mTermuxTerminalExtraKeys.getExtraKeysPanelCount();
         int page = terminalToolbarViewPager.getCurrentItem();
+        mExtraKeysPanelIndicator.setPanels(panelCount, page);
+
         boolean visible = terminalToolbarViewPager.getVisibility() == View.VISIBLE
             && panelCount > 1 && page < panelCount;
+        if (!visible) {
+            mExtraKeysPanelIndicator.hideNow();
+        } else if (flash) {
+            mExtraKeysPanelIndicator.flash();
+        }
+    }
 
-        mExtraKeysPanelIndicator.setPanels(panelCount, page);
-        mExtraKeysPanelIndicator.setVisibility(visible ? View.VISIBLE : View.GONE);
+    /**
+     * 目的 — 多面板不是默认配置，圆点又只在切换后短暂出现，因此首次遇到多面板时提示一次滑动切换，避免用户
+     * 根本不知道还有第二页按键。
+     *
+     * <p>行为 — 面板数大于 1 且工具栏可见时，如果 `termux-ui-hints` 中尚未记录已提示，则弹出一次 toast 并记录；
+     * 记录是持久化的，因此只提示一次。</p>
+     *
+     * <p>约束 — 工具栏整体隐藏或只有一个面板时不提示，也不写记录，等下次创建时再判定。</p>
+     */
+    private void maybeShowExtraKeysPanelsHint() {
+        if (mTermuxTerminalExtraKeys == null) return;
+        if (mTermuxTerminalExtraKeys.getExtraKeysPanelCount() <= 1) return;
+
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null || terminalToolbarViewPager.getVisibility() != View.VISIBLE) return;
+
+        SharedPreferences preferences = getSharedPreferences(PREFS_UI_HINTS, MODE_PRIVATE);
+        if (preferences.getBoolean(PREF_EXTRA_KEYS_PANELS_HINT_SHOWN, false)) return;
+        preferences.edit().putBoolean(PREF_EXTRA_KEYS_PANELS_HINT_SHOWN, true).apply();
+
+        Logger.showToast(this, getString(R.string.msg_extra_keys_panels_hint), true);
     }
 
     public void toggleTerminalToolbar() {
@@ -2016,7 +2051,7 @@ public final class TermuxActivity extends AppCompatActivity
             // Focus the text input view if just revealed.
             findViewById(R.id.terminal_toolbar_text_input).requestFocus();
         }
-        updateExtraKeysPanelIndicator();
+        updateExtraKeysPanelIndicator(false);
     }
 
     /**

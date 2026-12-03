@@ -67,6 +67,7 @@
 
     <string name="msg_enabling_terminal_toolbar">Enabling Terminal Toolbar</string>
     <string name="msg_disabling_terminal_toolbar">Disabling Terminal Toolbar</string>
+    <string name="msg_extra_keys_panels_hint">Swipe the extra keys row to switch panels</string>
 
 
 
