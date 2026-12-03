@@ -67,12 +67,6 @@ public final class TermuxShellIntegration {
         return new File(TermuxConstants.TERMUX_HOME_DIR_PATH, rcFileName);
     }
 
-    /** Returns whether the shell integration is installed in one of the rc files. */
-    public static boolean isInstalled(@NonNull Context context) {
-        return containsBlock(readTextFile(getRcFile(BASH_RC_FILE_NAME))) ||
-            containsBlock(readTextFile(getRcFile(ZSH_RC_FILE_NAME)));
-    }
-
     /**
      * Returns whether the installed scripts are older than the ones of the app, which is the case
      * after an app update that changed them, like when the command line was added to the `OSC 133;D`
@@ -131,10 +125,6 @@ public final class TermuxShellIntegration {
 
         Logger.logInfo(LOG_TAG, "Uninstalled the shell integration");
         return success;
-    }
-
-    private static boolean containsBlock(@Nullable String contents) {
-        return contents != null && contents.contains(MARKER_BEGIN);
     }
 
     /** Add the block that sources the script of {@code scriptFileName} to {@code rcFile}. */

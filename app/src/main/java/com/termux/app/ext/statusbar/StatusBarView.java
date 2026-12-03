@@ -102,12 +102,6 @@ public class StatusBarView extends LinearLayout {
         setBaselineAligned(false);
     }
 
-    /** @return The id of the segment that is visible, used for logging and testing. */
-    @NonNull
-    Map<String, SegmentViews> getSegmentViews() {
-        return mSegmentViews;
-    }
-
     /**
      * Create the views of the segments from the {@code config} and apply the style of the status
      * bar, like its height, font size, colors, alignment and separators.
@@ -230,13 +224,6 @@ public class StatusBarView extends LinearLayout {
             return ColorSchemeColors.resolve(segment.color, ColorSchemeColors.THEME_FOREGROUND);
         return defaultColor;
     }
-
-    /** @return The default color of the text, icons and charts of the segments. */
-    public int getStatusBarForegroundColor() {
-        return mForegroundColor;
-    }
-
-
 
     @NonNull
     private static int getRowGravity(@NonNull StatusBarConfig config) {

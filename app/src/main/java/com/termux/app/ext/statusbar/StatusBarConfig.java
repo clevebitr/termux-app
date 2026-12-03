@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -330,14 +329,6 @@ public final class StatusBarConfig {
         }
 
         return builder.toString();
-    }
-
-    /** @return A map of the ids of the segments that are shown to their configuration. */
-    @NonNull
-    public Map<String, Segment> getSegmentsById() {
-        Map<String, Segment> segmentsById = new LinkedHashMap<>();
-        for (Segment segment : segments) segmentsById.put(segment.id, segment);
-        return segmentsById;
     }
 
 }

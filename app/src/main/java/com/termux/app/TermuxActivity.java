@@ -866,18 +866,6 @@ public final class TermuxActivity extends AppCompatActivity
 
 
 
-    /** @return The shortcuts of the palette commands, which the palette labels and the key handling share. */
-    @NonNull
-    public CommandShortcuts getCommandShortcuts() {
-        return mCommandShortcuts;
-    }
-
-    /** @return What the secondary mouse button does, read from the `mouse-right-click` property. */
-    @NonNull
-    public TermuxTerminalFrame.SecondaryButtonBehaviour getSecondaryButtonBehaviour() {
-        return mSecondaryButtonBehaviour;
-    }
-
     /**
      * @return How the terminal switches between sessions, read from the `session-switch-animation` property,
      *         which the terminal view client and the session client consult before they start an animation.
@@ -1409,12 +1397,6 @@ public final class TermuxActivity extends AppCompatActivity
     public TerminalMenuConfig getTerminalMenuConfig() {
         TerminalMenuExtension extension = ExtensionHost.get(this).findRunning(TerminalMenuExtension.class);
         return extension != null ? extension.getConfig() : TerminalMenuConfig.defaults();
-    }
-
-    /** @return The manager of the notification cards and of the recent notifications, or {@code null}. */
-    @Nullable
-    public TerminalNotificationManager getNotificationManager() {
-        return getTerminalNotificationManager();
     }
 
     /** Run the action of an item of the terminal context menu, or of a command of the palette. */

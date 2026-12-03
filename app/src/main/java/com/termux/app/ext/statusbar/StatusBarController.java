@@ -145,18 +145,6 @@ public class StatusBarController {
         }
     }
 
-    /** Re-resolve the colors from the color scheme, like after the `colors.properties` file changed. */
-    public void reloadColors() {
-        if (mConfig == null) return;
-
-        mBackgroundColor = ColorSchemeColors.resolve(mConfig.backgroundColor, ColorSchemeColors.THEME_BACKGROUND);
-        mForegroundColor = ColorSchemeColors.resolve(mConfig.foregroundColor, ColorSchemeColors.THEME_FOREGROUND);
-
-        mView.setStatusBarBackgroundColor(mBackgroundColor);
-        mView.setStatusBarForegroundColor(mForegroundColor, mConfig);
-        refreshAllSegments();
-    }
-
     /** Start refreshing the segments, called when the activity becomes visible. */
     public void start() {
         if (mStarted) return;

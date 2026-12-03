@@ -172,11 +172,6 @@ public final class NotificationsExtension implements Extension {
         return mManager;
     }
 
-    /** @return Whether the cards are enabled by the properties, which decides whether the menu offers them. */
-    public boolean isEnabledByProperties() {
-        return mManager != null && mManager.isEnabled();
-    }
-
     /** @return Whether a notification was shown since the app was started, which decides whether the history is useful. */
     public boolean hasRecentNotifications() {
         return mManager != null && !mManager.getRecentNotifications().isEmpty();

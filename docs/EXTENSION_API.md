@@ -312,7 +312,6 @@ public final class ExtensionHost {
 | `ExtensionViewSlot`（`viewId`/`viewName`/`description`）与 `Extension.slots()` | `ext/api/ExtensionViewSlot.java`、`Extension.java` | 扩展声明自己接管的布局区域，可登记、可校验 |
 | `ExtensionContext.view(int)` | `ext/api/ExtensionContext.java` | 扩展从宿主取槽位视图，不必自行搜索 Activity |
 | `ExtensionContext.requestExtensionLayout()` + `ExtensionLayoutHost` | `ext/api/ExtensionLayoutHost.java` | 扩展改变槽位高度或可见性后，请求宿主重算窗格内边距与叠层位置 |
-| `ExtensionHost.slotOwner(int)` | `ext/host/ExtensionHost.java` | 判断某个视图属于扩展还是宿主核心 |
 | `ExtensionRegistrySourceTest` 新增 2 项 | `app/src/test/java/com/termux/app/ext/` | 槽位必须存在于 `activity_termux.xml`；槽位 id 与名字不得重复、必须有描述 |
 
 克制点：不引入「扩展自己 inflate 布局」与「宿主预留空容器」两种更重的机制。当前三处候选（通知叠层 `notification_overlay`、

@@ -21,7 +21,7 @@
 | `ExtensionSettingsPage` | `ext/api/ExtensionSettingsPage.java` | 设置页声明：`titleRes`、`xmlRes`、`fragmentClassName` | 不要在 `SettingsSearchIndex` 里手写扩展页面 |
 | `ExtensionViewSlot` | `ext/api/ExtensionViewSlot.java` | 布局区域声明：`viewId`、`viewName`、`description`；配合 `Extension.slots()` | 不要在宿主里另行接管同一视图，也不要接管终端视图与抽屉结构 |
 | `ExtensionLayoutHost` | `ext/api/ExtensionLayoutHost.java` | 宿主实现 `requestExtensionLayout()`，供扩展请求重排 | 不要再加 `onXxxLayoutChanged()` 之类按特性命名的钩子 |
-| `ExtensionHost` | `ext/host/ExtensionHost.java` | **扩展状态唯一来源**：`installed`/`statuses`/`stateOf`/`isRunning`/`disabledIds`/`extension`/**`find(Class)`**/**`findRunning(Class)`**/`slotOwner`/`dependentsOf`/`setEnabled` | 不要再写「读 SharedPreferences 判断扩展是否启用」的代码，也不要再用 `instanceof` 强转取扩展实例 |
+| `ExtensionHost` | `ext/host/ExtensionHost.java` | **扩展状态唯一来源**：`installed`/`statuses`/`stateOf`/`isRunning`/`disabledIds`/`extension`/**`find(Class)`**/**`findRunning(Class)`**/`dependentsOf`/`setEnabled` | 不要再写「读 SharedPreferences 判断扩展是否启用」的代码，也不要再用 `instanceof` 强转取扩展实例 |
 | `ExtensionManager` | `ext/host/ExtensionManager.java` | 扩展生命周期：`apply`/`onStart`/`onStop`/`onReload`/`destroy`，异常隔离 | 不要在 Activity 里逐个调用扩展的 `onEnable`/`onStart` |
 | `ExtensionGraph` | `ext/host/ExtensionGraph.java` | 纯函数依赖解析：拓扑顺序、缺依赖、依赖环、级联 | 不要另写依赖排序 |
 | `ExtensionPreferences` | `ext/host/ExtensionPreferences.java` | 偏好层：`enabled.<id>` 读写、`applyPreferenceVisibility`（含空分类收起） | 不要另写「隐藏禁用扩展的设置项」 |

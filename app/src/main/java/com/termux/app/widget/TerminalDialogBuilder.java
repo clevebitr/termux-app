@@ -72,8 +72,6 @@ public final class TerminalDialogBuilder {
     @Nullable
     private View mContent;
     @Nullable
-    private Runnable mOnDismissed;
-    @Nullable
     private android.app.Dialog mDialog;
 
     /** Whether the content is wrapped in a scroll container, which a caller with its own list turns off. */
@@ -127,13 +125,6 @@ public final class TerminalDialogBuilder {
         return this;
     }
 
-    /** Set the runnable that is run when the dialog is dismissed, like to clear a cached selection. */
-    @NonNull
-    public TerminalDialogBuilder setOnDismissed(@Nullable Runnable onDismissed) {
-        mOnDismissed = onDismissed;
-        return this;
-    }
-
     /** Build and show the dialog. */
     @NonNull
     public android.app.Dialog show() {
@@ -166,7 +157,6 @@ public final class TerminalDialogBuilder {
         if (!mButtons.isEmpty()) root.addView(createFooter());
 
         dialog.setContentView(root);
-        if (mOnDismissed != null) dialog.setOnDismissListener(dismissed -> mOnDismissed.run());
 
         dialog.show();
 

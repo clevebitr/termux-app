@@ -108,13 +108,6 @@ public class SparklineView extends View {
         invalidate();
     }
 
-    /** Remove all samples. */
-    public void clearSamples() {
-        mSampleCount = 0;
-        mHead = 0;
-        invalidate();
-    }
-
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);

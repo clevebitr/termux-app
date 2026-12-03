@@ -119,12 +119,6 @@ public final class DrawerExtension implements Extension {
         setupSessionsList(mActivity);
     }
 
-    /** @return The controller of the drawer, or {@code null} while the extension is disabled. */
-    @Nullable
-    public TerminalDrawerController getController() {
-        return mController;
-    }
-
     /** Open the drawer, like from the handle, the terminal menu or a virtual key. */
     public void openDrawer() {
         if (mController != null) mController.openDrawer();

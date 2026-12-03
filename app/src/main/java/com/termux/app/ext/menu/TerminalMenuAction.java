@@ -22,9 +22,8 @@ import java.util.Locale;
  * not be changed, only new actions may be added. The order of the ids in those properties is the order
  * that the actions are shown in.
  *
- * The icon is a single unicode character that is shown on the right edge of the item when
- * `terminal-menu-show-icons` is enabled, like the symbols of the extra keys, so that no drawable has to
- * be added for every color scheme.
+ * The icon is a single unicode character that is shown on the right edge of the item, like the symbols of the
+ * extra keys, so that no drawable has to be added for every color scheme.
  */
 public enum TerminalMenuAction {
 

@@ -217,11 +217,6 @@ public class NotificationOverlayView extends FrameLayout {
         for (NotificationCardView card : cards) card.dismiss(false);
     }
 
-    /** @return The number of cards that are currently shown. */
-    public int getNotificationCount() {
-        return mCardsContainer.getChildCount();
-    }
-
     /** @return The ids of the cards that are currently shown, in the order they are shown. */
     @NonNull
     public List<String> getNotificationIds() {
