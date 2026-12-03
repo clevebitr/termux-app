@@ -239,7 +239,10 @@ public final class TerminalDialogBuilder {
             view.setMinHeight(TerminalDialogStyles.dialogButtonHeightPx(mContext));
             view.setPadding(TerminalDialogStyles.dp(mContext, 16), TerminalDialogStyles.dp(mContext, 8),
                 TerminalDialogStyles.dp(mContext, 16), TerminalDialogStyles.dp(mContext, 8));
-            view.setBackground(TerminalDialogStyles.createRowBackground(mContext, mStyle.accentColor));
+            view.setBackground(TerminalDialogStyles.createFocusableButtonBackground(mContext, mStyle.accentColor));
+            // The footer is part of the focus order, so that Tab reaches the buttons from the body of the dialog
+            // and the keyboard can dismiss or confirm without touching the screen.
+            view.setFocusable(true);
             if (button.onClick != null) {
                 view.setOnClickListener(v -> button.onClick.run());
             } else {

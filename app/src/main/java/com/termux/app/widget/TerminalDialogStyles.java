@@ -124,6 +124,36 @@ public final class TerminalDialogStyles {
     }
 
     /**
+     * 目的 — 为自绘的对话框按钮提供键盘焦点态，使 Tab 到达按钮时用户能看出焦点位置。
+     *
+     * <p>行为 — 获得焦点时以强调色淡填充并描边 1dp，按下时填充加深，其余状态透明；与行的按下态使用同一套
+     * 强调色与圆角，因此按钮与同一对话框内的行观感一致。</p>
+     *
+     * <p>约束 — 调用方仍需自行调用 {@code setFocusable(true)} 与 {@code setOnClickListener}，否则焦点不会到达、
+     * 回车也不会执行。</p>
+     */
+    @NonNull
+    public static StateListDrawable createFocusableButtonBackground(@NonNull Context context, int accentColor) {
+        StateListDrawable background = new StateListDrawable();
+
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setShape(GradientDrawable.RECTANGLE);
+        pressed.setCornerRadius(dp(context, ROW_CORNER_DP));
+        pressed.setColor(withAlpha(accentColor, 0.30f));
+
+        GradientDrawable focused = new GradientDrawable();
+        focused.setShape(GradientDrawable.RECTANGLE);
+        focused.setCornerRadius(dp(context, ROW_CORNER_DP));
+        focused.setColor(withAlpha(accentColor, 0.14f));
+        focused.setStroke(Math.max(1, dp(context, 1)), withAlpha(accentColor, 0.65f));
+
+        background.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        background.addState(new int[]{android.R.attr.state_focused}, focused);
+        background.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
+        return background;
+    }
+
+    /**
      * @return The background of a row of a dialog, which highlights it with the accent color while it is
      *         pressed, instead of a ripple, so that the rows look like part of a rounded dialog.
      */

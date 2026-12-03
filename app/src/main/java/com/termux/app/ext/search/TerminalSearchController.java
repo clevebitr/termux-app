@@ -5,6 +5,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.ImageButton;
@@ -139,8 +140,32 @@ public final class TerminalSearchController {
         if (mHistoryButton != null)
             mHistoryButton.setOnClickListener(v -> showHistory());
 
+        // Escape closes the bar from any of its controls, so that the focus that Tab moves to a button does not put
+        // the bar out of the reach of the keyboard.
+        installEscapeToClose();
+
         updateOptionButtons();
         updateHistoryButton();
+    }
+
+    /**
+     * Let Escape close the bar from each of its controls, not only from its text input, which installs its own
+     * listener when the bar is set up.
+     */
+    private void installEscapeToClose() {
+        if (!(mSearchBar instanceof ViewGroup)) return;
+
+        ViewGroup bar = (ViewGroup) mSearchBar;
+        for (int index = 0; index < bar.getChildCount(); index++) {
+            View child = bar.getChildAt(index);
+            if (child == null || child == mTextInput || !child.isFocusable()) continue;
+            child.setOnKeyListener((view, keyCode, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_DOWN || keyCode != KeyEvent.KEYCODE_ESCAPE)
+                    return false;
+                hide();
+                return true;
+            });
+        }
     }
 
     /** Show the search bar and focus its text input, so that the user can type a query. */
@@ -156,7 +181,11 @@ public final class TerminalSearchController {
         mTextInput.removeCallbacks(mApplyQueryRunnable);
         mTextInput.setText(null);
         mTextInput.requestFocus();
-        KeyboardUtils.showSoftKeyboard(mActivity, mTextInput);
+        // A hardware keyboard types into the field directly, while a raised soft keyboard lets the input method take
+        // Tab and the movement keys, so the soft keyboard is only raised when the screen is the input device. The
+        // state is read here instead of when the bar is set up, since the keyboard may have been connected since.
+        if (!KeyboardUtils.isHardKeyboardConnected(mActivity))
+            KeyboardUtils.showSoftKeyboard(mActivity, mTextInput);
         updateResults();
     }
 
