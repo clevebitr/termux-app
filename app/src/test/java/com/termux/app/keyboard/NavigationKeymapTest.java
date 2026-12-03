@@ -1,5 +1,7 @@
 package com.termux.app.keyboard;
 
+import com.termux.app.testing.LoggingTestBase;
+
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -11,7 +13,7 @@ import java.util.List;
  * wrong binding silently gives a key to the wrong action and the hint overlay would document a key that does not
  * work.
  */
-public class NavigationKeymapTest {
+public class NavigationKeymapTest extends LoggingTestBase {
 
     @Test
     public void testDefaultsBindTheDocumentedKeys() {

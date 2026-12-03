@@ -103,6 +103,9 @@ public final class NavigationKeys {
         }
 
         if (key == null) return null;
+        // A letter with Control or Alt is always lower case, since the key code cannot report the case that the
+        // modifier would have produced.
+        if ((ctrl || alt) && key.length() == 1) key = key.toLowerCase(Locale.ROOT);
 
         StringBuilder normalized = new StringBuilder();
         if (ctrl) normalized.append(CTRL).append('+');
