@@ -48,6 +48,8 @@ import com.termux.app.ext.statusbar.StatusBarConfig;
 import com.termux.app.ext.drawer.DrawerExtension;
 import com.termux.app.ext.search.SearchExtension;
 import com.termux.app.ext.split.SplitScreenExtension;
+import com.termux.app.keyboard.KeyboardNavigationController;
+import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.properties.ForkProperties;
 import com.termux.app.properties.ForkPropertyKeys;
 import com.termux.app.terminal.KeyboardCompatLog;
@@ -241,6 +243,8 @@ public final class TermuxActivity extends AppCompatActivity
      * buttons of the sessions drawer, so that an action has one implementation.
      */
     private ShellCommandHost mShellCommandHost;
+    /** The leader chord and the hint overlay of the keyboard navigation. */
+    private KeyboardNavigationController mKeyboardNavigation;
 
     /**
      * Maps a terminal menu action to its implementation, which is one of the {@code Host} methods of this
@@ -414,6 +418,7 @@ public final class TermuxActivity extends AppCompatActivity
 
         // Load Termux app SharedProperties from disk
         mProperties = TermuxAppSharedProperties.getProperties();
+        mKeyboardNavigation = new KeyboardNavigationController(this);
         reloadProperties();
 
         setActivityTheme();
@@ -595,6 +600,13 @@ public final class TermuxActivity extends AppCompatActivity
     /** Returns whether the window of the activity currently has focus. */
     public boolean isWindowFocused() {
         return hasWindowFocus();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+
+        if (mKeyboardNavigation != null) mKeyboardNavigation.onActivityPaused();
     }
 
     @Override
@@ -849,6 +861,7 @@ public final class TermuxActivity extends AppCompatActivity
         // rather than to an extension, so they are read here, which is the single place every reload goes through.
         Properties forkProperties = ForkProperties.readTermuxProperties();
         mCommandShortcuts = CommandShortcuts.parse(forkProperties);
+        mKeyboardNavigation.onPropertiesReloaded(forkProperties);
         mSecondaryButtonBehaviour = parseSecondaryButtonBehaviour(forkProperties);
         mSessionSwitchAnimation = SessionSwitchAnimator.Mode.parse(
             ForkProperties.getString(forkProperties, ForkPropertyKeys.SESSION_SWITCH_ANIMATION, null));
@@ -1520,6 +1533,7 @@ public final class TermuxActivity extends AppCompatActivity
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
         trackKeyEventsForImeState(event);
+        if (mKeyboardNavigation != null && mKeyboardNavigation.handleKeyEvent(event)) return true;
         if (handleCommandShortcut(event)) return true;
         return super.dispatchKeyEvent(event);
     }
@@ -2351,6 +2365,13 @@ public final class TermuxActivity extends AppCompatActivity
     public ShellCommandHost getShellCommandHost() {
         return mShellCommandHost;
     }
+
+    /** @return The navigation bindings, which the sessions list and the command palette share. */
+    @NonNull
+    public NavigationKeymap getNavigationKeymap() {
+        return mKeyboardNavigation != null ? mKeyboardNavigation.getKeymap() : NavigationKeymap.defaults();
+    }
+
 
     @Nullable
     public TerminalSession getCurrentSession() {

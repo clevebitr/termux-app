@@ -822,6 +822,7 @@
     <string name="termux_command_shortcuts_header">Command shortcuts</string>
     <string name="termux_command_shortcuts_title">Palette command shortcuts</string>
     <string name="termux_command_shortcuts_summary">Entries like search=Ctrl+Alt+F,palette=Ctrl+Shift+P; an empty shortcut removes it.</string>
+    <string name="keyboard_navigation_hint_title">Keyboard</string>
     <string name="keyboard_navigation_group_sessions">Sessions</string>
     <string name="keyboard_navigation_group_panes">Panes</string>
     <string name="keyboard_navigation_group_more">More</string>
