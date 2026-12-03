@@ -52,6 +52,12 @@
 | `TerminalMenuItems` | `ext/menu/TerminalMenuItems.java` | 动作可见性/可用性的纯函数 + `State` 快照 | 不要在 UI 代码里判断「没有选中文本就隐藏」 |
 | `TerminalMenuConfig` | `ext/menu/TerminalMenuConfig.java` | `terminal-menu-items`/`selection-toolbar-items` 解析；`defaults()` 供扩展禁用时回退 | 不要另解析这两个属性；外观属性已废弃，不要再加参考 |
 | `TerminalMenuItems.State` | 同 `TerminalMenuItems` | 构造一次快照后复用（面板与菜单共用），含扩展可用性 `splitScreenAvailable`/`searchAvailable`/`sessionsDrawerAvailable` | 不要各入口各自拼装状态，也不要为某个入口单独写扩展可用性判断 |
+| `NavigationKeymap` | `keyboard/NavigationKeymap.java` | `keyboard-navigation-keys` 的解析与默认键位；`Matcher` 负责列表内 `g g` 这类序列的等待与超时；`idsWithPrefix` 供提示浮层分组 | 不要另写键位表、序列匹配或大小写判断 |
+| `KeyboardNavigationController` | `keyboard/KeyboardNavigationController.java` | `Ctrl+Alt` 前导键的判定与提示浮层的按键解释、超时关闭；属性重载后更新键位 | 不要在 Activity 里另写前导键状态机 |
+| `KeyboardHintView` | `keyboard/KeyboardHintView.java` | 键位提示浮层的绘制，跟随当前配色方案 | 不要再写第二个提示浮层 |
+| `NavigationCommandCatalog` | `keyboard/NavigationCommandCatalog.java` | 前导键动作 id → 会话、分屏、面板、搜索、通知、设置的现有入口；可用性在构建时确定 | 不要在浮层里复制动作实现或自行拼装可用性 |
+| `NavigationCommand` | `keyboard/NavigationCommand.java` | 单个前导键动作：id、标题、可用性、执行闭包 | 不要在该类里保存界面状态 |
+| `SettingsKeyboardNavigation` | `fragments/settings/SettingsKeyboardNavigation.java` | 设置页列表的 vim 导航：焦点移动、首尾、点击、返回 | 不要在设置页里另写按键处理 |
 
 ---
 
@@ -156,6 +162,9 @@
 | 打开命令面板 | `TermuxActivity.showCommandPalette()` | 四个入口共用 |
 | 执行终端菜单动作 | `TerminalActionRunner.run(action)` | 不要新增 switch |
 | 显示终端动作列表 | `TermuxActivity.showCommandPalette()` | 右键、菜单键、多选「更多」、快捷键、`F12` 全部走它；旧 `TerminalMenuDialog` 已删除 |
+| 按键转成可比较的记号 | `keyboard/NavigationKeys.tokenOf` / `normalizeToken` | 前导键与列表键位共用；字母区分大小写 |
+| 显示键盘键位提示 | `KeyboardNavigationController` + `KeyboardHintView` | 不要在命令面板或对话框里再写一份提示 |
+| 列表内 vim 键位 | `NavigationKeymap.Matcher` | 会话抽屉、命令面板、最近通知、设置页共用，不要各写一套 `g g` 超时 |
 | 切换软键盘 | `ShellCommandHost.toggleSoftKeyboard()` → `onToggleSoftKeyboardRequest()` | 直接调 Activity 的私有同名方法会递归 |
 | 实现音量键动作 | `ext.volumekeys.VolumeKeyActions.perform(...)` | 不要在 `TermuxTerminalViewClient` 里再写 `switch (action)` |
 | 切换会话 | `TermuxTerminalSessionActivityClient.switchToSession(forward, animate)` | 手势、快捷键与命令面板传 `animate=true`；抽屉点选与关闭会话后的自动切换不传，直接 `setCurrentSession` |

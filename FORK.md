@@ -450,6 +450,44 @@ command-shortcuts=command-palette=Ctrl+Shift+P,search=Ctrl+Alt+F,toggle-keyboard
 `Ctrl+Alt+P` 与 `Ctrl+Alt+N` 原先由终端视图按键处理直接切换会话，现在改走命令快捷键，因此该属性中的
 配置优先；它们在「停用物理键盘快捷键」开启时仍然生效，与本组其它快捷键一致。
 
+### 10.5 键盘导航（`keyboard-navigation-keys`）
+
+同时按下并松开 `Ctrl+Alt`，且期间没有按其他键，会在终端上方显示键位提示；提示出现后按列出的键执行动作，
+`Esc` 返回上一层或关闭提示。原有的 `Ctrl+Alt+*` 快捷键不受影响，因为只要期间按了其他键，前导键就不会触发。
+「停用物理键盘快捷键」开启时前导键同样不生效；软键盘可见时按键由输入法接管，提示只能通过硬件键盘触发。
+
+| 按键 | 动作 | 按键 | 动作 |
+| --- | --- | --- | --- |
+| `g t` | 新建会话 | `w v` | 上下分屏 |
+| `g n` | 新建命名会话 | `w s` | 左右分屏 |
+| `g [` | 上一会话 | `w c` | 关闭分屏 |
+| `g ]` | 下一会话 | `w o` | 交换窗格 |
+| `g x` | 关闭会话 | `w h`/`w l` | 左/右窗格 |
+| `g r` | 重命名会话 | `w k`/`w j` | 上/下窗格 |
+| `g d` | 打开会话抽屉 | `p` | 命令面板 |
+| `n` | 最近通知 | `/` | 终端搜索 |
+| `s` | 设置 | `?` | 帮助 |
+
+列表与对话框内直接使用 vim 键位，无需前导键：
+
+| 界面 | 按键 |
+| --- | --- |
+| 会话抽屉 | `j`/`k` 上下、`gg`/`G` 首尾、`Ctrl+d`/`Ctrl+u` 翻页、`Enter` 打开、`d` 关闭会话、`r` 重命名、`Esc` 关闭抽屉 |
+| 命令面板 | `Tab` 在过滤框与列表间切换焦点，列表内 `j`/`k`、`gg`/`G`、`Enter` 执行、`Esc` 关闭 |
+| 最近通知 | `j`/`k`、`gg`/`G`、`Enter` 打开、`Esc` 关闭 |
+| 设置页 | `j`/`k` 移动焦点、`gg`/`G` 首尾、`Enter` 点击当前项、`Esc` 返回 |
+
+```properties
+keyboard-navigation-keys=command-palette=p,search=/,new-session=g t,list-down=j,list-up=k
+```
+
+格式为 `动作=按键序列` 的逗号列表，序列内的按键用空格分隔；未列出的动作保留默认值，写成 `动作=` 取消绑定。
+前导键动作可用 `command-palette`、`search`、`help`、`recent-notifications`、`settings`、`sessions-drawer`、
+`new-session`、`new-named-session`、`previous-session`、`next-session`、`close-session`、`rename-session`、
+`split-vertical`、`split-horizontal`、`split-close`、`swap-panes`、`pane-left`、`pane-right`、`pane-up`、
+`pane-down`；列表动作为 `list-down`、`list-up`、`list-top`、`list-bottom`、`list-open`、`list-close`、
+`list-rename`、`list-back`、`list-page-down`、`list-page-up`。字母区分大小写，`G` 与 `g` 是两个不同的键。
+
 ---
 
 ## 11. 命令标记与 shell 集成

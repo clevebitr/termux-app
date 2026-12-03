@@ -51,7 +51,8 @@ public class NavigationKeysTest {
     public void testKeysWithoutAToken() {
         Assert.assertNull(NavigationKeys.tokenOf(android.view.KeyEvent.KEYCODE_VOLUME_UP, 0, 0,
             false, false, false));
-        Assert.assertNull(NavigationKeys.tokenOf(android.view.KeyEvent.KEYCODE_D, 0, 0, true, false, false));
+        Assert.assertNull(NavigationKeys.tokenOf(android.view.KeyEvent.KEYCODE_VOLUME_DOWN, 0, 0,
+            true, false, false));
     }
 
     @Test
