@@ -1,10 +1,8 @@
 package com.termux.app.commands;
 
-import com.termux.shared.logger.Logger;
+import com.termux.app.testing.LoggingTestBase;
 
-import org.junit.After;
 import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Test;
 
 import java.util.Properties;
@@ -16,20 +14,7 @@ import java.util.Properties;
  * <p>A mistake here is user visible in two ways: a command shows a shortcut that does not run it, or a shortcut
  * that the user removed still takes the key from the terminal program.</p>
  */
-public class CommandShortcutsTest {
-
-    private int mPreviousLogLevel;
-
-    @Before
-    public void disableLogging() {
-        mPreviousLogLevel = Logger.getLogLevel();
-        Logger.setLogLevel(null, Logger.LOG_LEVEL_OFF);
-    }
-
-    @After
-    public void restoreLogging() {
-        Logger.setLogLevel(null, mPreviousLogLevel);
-    }
+public class CommandShortcutsTest extends LoggingTestBase {
 
     private static CommandShortcuts parse(String... keyValues) {
         Properties properties = new Properties();

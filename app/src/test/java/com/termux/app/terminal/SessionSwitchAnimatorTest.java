@@ -1,10 +1,8 @@
 package com.termux.app.terminal;
 
-import com.termux.shared.logger.Logger;
+import com.termux.app.testing.LoggingTestBase;
 
-import org.junit.After;
 import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Test;
 
 /**
@@ -15,22 +13,10 @@ import org.junit.Test;
  * the animation looks like a slide between two screens or like two frames that drift apart: the old frame has to
  * move away while the new one arrives, and both have to keep exactly one screen of distance between them.</p>
  */
-public class SessionSwitchAnimatorTest {
+public class SessionSwitchAnimatorTest extends LoggingTestBase {
 
     private static final int WIDTH = 1080;
 
-    private int mPreviousLogLevel;
-
-    @Before
-    public void disableLogging() {
-        mPreviousLogLevel = Logger.getLogLevel();
-        Logger.setLogLevel(null, Logger.LOG_LEVEL_OFF);
-    }
-
-    @After
-    public void restoreLogging() {
-        Logger.setLogLevel(null, mPreviousLogLevel);
-    }
 
     @Test
     public void testTheAnimationIsOnByDefault() {

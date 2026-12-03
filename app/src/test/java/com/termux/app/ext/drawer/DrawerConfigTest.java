@@ -1,10 +1,8 @@
 package com.termux.app.ext.drawer;
 
-import com.termux.shared.logger.Logger;
+import com.termux.app.testing.LoggingTestBase;
 
-import org.junit.After;
 import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Test;
 
 import java.util.Properties;
@@ -14,20 +12,7 @@ import java.util.Properties;
  * leaves the drawer impossible to open or makes the edge swipe close the app window instead of opening the
  * drawer, which is what the property exists to avoid.
  */
-public class DrawerConfigTest {
-
-    private int mPreviousLogLevel;
-
-    @Before
-    public void disableLogging() {
-        mPreviousLogLevel = Logger.getLogLevel();
-        Logger.setLogLevel(null, Logger.LOG_LEVEL_OFF);
-    }
-
-    @After
-    public void restoreLogging() {
-        Logger.setLogLevel(null, mPreviousLogLevel);
-    }
+public class DrawerConfigTest extends LoggingTestBase {
 
     private static DrawerConfig parse(String... keyValues) {
         Properties properties = new Properties();

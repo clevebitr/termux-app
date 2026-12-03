@@ -1,10 +1,8 @@
 package com.termux.app.ext.statusbar;
 
-import com.termux.shared.logger.Logger;
+import com.termux.app.testing.LoggingTestBase;
 
-import org.junit.After;
 import org.junit.Assert;
-import org.junit.Before;
 import org.junit.Test;
 
 import java.util.LinkedHashMap;
@@ -18,20 +16,7 @@ import java.util.Properties;
  * The tests do not need a {@code RobolectricTestRunner}, since only the properties are parsed, so
  * the android logging is turned off instead of being mocked.
  */
-public class StatusBarTest {
-
-    private int mPreviousLogLevel;
-
-    @Before
-    public void disableLogging() {
-        mPreviousLogLevel = Logger.getLogLevel();
-        Logger.setLogLevel(null, Logger.LOG_LEVEL_OFF);
-    }
-
-    @After
-    public void restoreLogging() {
-        Logger.setLogLevel(null, mPreviousLogLevel);
-    }
+public class StatusBarTest extends LoggingTestBase {
 
     private StatusBarConfig parse(String... keyValues) {
         Properties properties = new Properties();
