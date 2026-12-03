@@ -18,27 +18,14 @@
         android:clipToPadding="false"
         android:orientation="vertical">
 
-        <!-- The handle on the left edge of the screen that opens the sessions drawer. A swipe from the edge
-             is the system back gesture on android 10 and later, so the handle claims its small area for the
-             app and opens the drawer on a tap as well. It is placed before the drawer layout so that the
-             open drawer covers it, and it is flush with the edge of the screen, which is 3dp to the left of
-             the content of this layout, hence the negative margin and the disabled clipping. It is hidden
-             when the `drawer-open-mode` property selects the edge swipe only. -->
-        <com.termux.app.ext.drawer.DrawerHandleView
-            android:id="@+id/drawer_handle"
-            android:layout_width="20dp"
-            android:layout_height="120dp"
-            android:layout_alignParentStart="true"
-            android:layout_marginStart="-3dp"
-            android:clipChildren="false"
-            android:visibility="gone" />
-
         <androidx.drawerlayout.widget.DrawerLayout
             android:id="@+id/drawer_layout"
             android:layout_width="match_parent"
             android:layout_alignParentTop="true"
             android:layout_above="@+id/terminal_toolbar_view_pager"
-            android:layout_height="match_parent">
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <!-- The terminal content is wrapped in a FrameLayout so that the status bar can be
                  shown at its top or bottom edge, inside the drawer content, so that the sessions
@@ -46,7 +33,9 @@
             <FrameLayout
                 android:id="@+id/terminal_content_container"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="match_parent"
+                android:clipChildren="false"
+                android:clipToPadding="false">
 
             <!-- The terminal views of the panes are wrapped in a container so that the
                  `terminal-padding-*` properties and the status bar can inset the terminal grid
@@ -144,6 +133,21 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
+                android:visibility="gone" />
+
+            <!-- The handle on the left edge of the screen that opens the sessions drawer. A swipe from the edge
+                 is the system back gesture on android 10 and later, so the handle claims its small area for the
+                 app and opens the drawer on a tap as well. It is the last child of the content container, so that
+                 it is drawn over the terminal and receives its touches, while the drawer is still drawn over it
+                 by the drawer layout. It is flush with the edge of the screen, which is 3dp to the left of the
+                 content container, hence the negative margin and the disabled clipping. It is hidden when the
+                 `drawer-open-mode` property selects the edge swipe only. -->
+            <com.termux.app.ext.drawer.DrawerHandleView
+                android:id="@+id/drawer_handle"
+                android:layout_width="20dp"
+                android:layout_height="120dp"
+                android:layout_gravity="start|top"
+                android:layout_marginStart="-3dp"
                 android:visibility="gone" />
 
             </FrameLayout>

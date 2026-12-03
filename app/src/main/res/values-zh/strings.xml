@@ -253,6 +253,8 @@
             <string name="termux_appearance_drawer_header">会话抽屉</string>
             <string name="termux_appearance_drawer_open_mode_title">打开方式</string>
             <string name="termux_appearance_drawer_open_mode_summary">边缘把手、边缘滑动、两者兼有或均不使用</string>
+            <string name="termux_appearance_drawer_handle_width_title">把手粗细</string>
+            <string name="termux_appearance_drawer_handle_width_summary">竖条的宽度，单位 dp</string>
             <string name="termux_appearance_drawer_handle_length_title">把手长度</string>
             <string name="termux_appearance_drawer_handle_length_summary">竖条长度（dp）</string>
             <string name="termux_appearance_drawer_handle_opacity_title">把手透明度</string>

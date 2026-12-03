@@ -278,14 +278,16 @@ Android 10 起，从屏幕边缘内滑属于系统返回手势，抽屉难以通
 
 ```properties
 drawer-open-mode=auto          # auto（把手与边缘滑动）/ handle（仅把手）/ edge（仅边缘滑动）/ none（均不使用）
+drawer-handle-width=3          # 把手粗细 dp，2–16
 drawer-handle-length=96        # 把手长度 dp，24–160
 drawer-handle-opacity=45       # 把手不透明度 %，10–100
 drawer-handle-position=50      # 把手中心在内容高度上的位置 %，0 为顶部
 ```
 
 把手为紧贴左边缘的竖条，点击或向右滑动超过 16dp 即打开抽屉，抽屉拖动时淡出；其触摸区域已从系统返回
-手势中排除。`handle` 与 `none` 模式下抽屉不响应边缘手势，但长按菜单的「会话列表」、按键行的 `DRAWER`
-键与代码内的打开入口仍然可用。三个 `drawer-handle-*` 也可在设置 → 外观 → 会话抽屉内调整。
+手势中排除。把手位于终端内容之上、抽屉之下，因此点击与滑动都能到达它，抽屉打开后由抽屉覆盖。
+`handle` 与 `none` 模式下抽屉不响应边缘手势，但长按菜单的「会话列表」、按键行的 `DRAWER` 键与代码内的
+打开入口仍然可用。四个 `drawer-handle-*` 也可在设置 → 外观 → 会话抽屉内调整。
 
 ---
 

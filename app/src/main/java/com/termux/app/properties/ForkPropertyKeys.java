@@ -30,6 +30,13 @@ public final class ForkPropertyKeys {
     public static final String KEYBOARD_NAVIGATION_KEYS = "keyboard-navigation-keys";
 
     /**
+     * The thickness of the bar of the sessions drawer handle in dp, which the settings page shows as
+     * `drawer-handle-width`. The other `drawer-handle-*` keys are part of the shared library constants; this
+     * one is read from the file directly because the shared library has no constant for it yet.
+     */
+    public static final String DRAWER_HANDLE_WIDTH = "drawer-handle-width";
+
+    /**
      * Whether every hardware key event that the activity, the terminal view and the input connection see is
      * logged at info level, so that a keyboard that does not deliver the expected events can be diagnosed from
      * the log. The keys are only logged while this is `true`.

@@ -8,10 +8,12 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.StateSet;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ListView;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -281,6 +283,7 @@ public final class TerminalDrawerController {
         DrawerHandleView handle = mActivity.findViewById(R.id.drawer_handle);
         if (handle != null) {
             handle.setVisibility(mConfig.isHandleVisible() ? View.VISIBLE : View.GONE);
+            handle.setHandleWidthDp(mConfig.handleWidthDp);
             handle.setHandleLengthDp(mConfig.handleLengthDp);
             // The opacity of the bar is a percentage of the accent color, so a low value keeps the terminal
             // readable behind it.
@@ -297,22 +300,27 @@ public final class TerminalDrawerController {
             ? DrawerLayout.LOCK_MODE_UNLOCKED : DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START);
     }
 
-    /** Move the handle to the configured fraction of the height of the screen. */
+    /** Move the handle to the configured fraction of the height of the terminal content. */
     private void positionHandle() {
-        View handle = mActivity.findViewById(R.id.drawer_handle);
-        if (handle == null || !(handle.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        DrawerHandleView handle = mActivity.findViewById(R.id.drawer_handle);
+        if (handle == null) return;
 
         View parent = (View) handle.getParent();
         if (parent == null || parent.getHeight() <= 0) return;
 
-        int handleHeight = handle.getHeight();
+        ViewGroup.LayoutParams rawLayoutParams = handle.getLayoutParams();
+        if (!(rawLayoutParams instanceof ViewGroup.MarginLayoutParams)) return;
+
+        int handleHeight = handle.getHeight() > 0 ? handle.getHeight() : handle.getTouchHeightPx();
         int freeHeight = Math.max(0, parent.getHeight() - handleHeight);
         int topMargin = Math.round(freeHeight * mConfig.handlePositionPercent / 100f);
 
-        RelativeLayout.LayoutParams layoutParams = (RelativeLayout.LayoutParams) handle.getLayoutParams();
+        ViewGroup.MarginLayoutParams layoutParams = (ViewGroup.MarginLayoutParams) rawLayoutParams;
         layoutParams.topMargin = topMargin;
         // The parent is inset by the margin of the content, but the bar has to be flush with the screen edge.
         layoutParams.setMarginStart(-Math.round(ViewUtils.dpToPx(mActivity, 3)));
+        if (layoutParams instanceof FrameLayout.LayoutParams)
+            ((FrameLayout.LayoutParams) layoutParams).gravity = Gravity.TOP | Gravity.START;
         handle.setLayoutParams(layoutParams);
     }
 

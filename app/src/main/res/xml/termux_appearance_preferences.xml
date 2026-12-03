@@ -77,6 +77,16 @@
             app:useSimpleSummaryProvider="true" />
 
         <SeekBarPreference
+            app:defaultValue="3"
+            app:key="drawer-handle-width"
+            android:max="16"
+            android:min="2"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="true"
+            app:summary="@string/termux_appearance_drawer_handle_width_summary"
+            app:title="@string/termux_appearance_drawer_handle_width_title" />
+
+        <SeekBarPreference
             app:defaultValue="96"
             app:key="drawer-handle-length"
             android:max="160"

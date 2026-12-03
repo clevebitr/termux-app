@@ -46,8 +46,8 @@ public final class DrawerHandleView extends View {
         OPEN
     }
 
-    /** The width of the bar that is drawn, which is thin so that it covers little of the terminal. */
-    private static final float BAR_WIDTH_DP = 3;
+    /** The width of the touch area that is kept even for a thin bar, so that the handle stays easy to hit. */
+    private static final int MIN_TOUCH_WIDTH_DP = 20;
     /** How far the finger must move to the right for the touch to be a swipe instead of a tap. */
     private static final float SWIPE_THRESHOLD_DP = 16;
     /** How much the touch area around the bar is, in addition to the length of the bar. */
@@ -63,6 +63,8 @@ public final class DrawerHandleView extends View {
     private final int mTouchSlop;
     private final float mSwipeThreshold;
 
+    /** The width of the bar in pixels, which is set from the `drawer-handle-width` property. */
+    private int mBarWidthPx;
     /** The length of the bar in pixels, which is set from the `drawer-handle-length` property. */
     private int mBarLengthPx;
 
@@ -83,6 +85,7 @@ public final class DrawerHandleView extends View {
 
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSwipeThreshold = ViewUtils.dpToPx(context, SWIPE_THRESHOLD_DP);
+        mBarWidthPx = Math.round(ViewUtils.dpToPx(context, DrawerConfig.DEFAULT_HANDLE_WIDTH_DP));
         mBarLengthPx = Math.round(ViewUtils.dpToPx(context, DrawerConfig.DEFAULT_HANDLE_LENGTH_DP));
         mPaint.setColor(0x73FFFFFF);
     }
@@ -98,13 +101,34 @@ public final class DrawerHandleView extends View {
     }
 
     /**
+     * Set the thickness of the bar, which also sets the width of the view so that the touch area stays wider
+     * than the bar even when the bar is drawn thick.
+     */
+    public void setHandleWidthDp(int widthDp) {
+        mBarWidthPx = Math.round(ViewUtils.dpToPx(getContext(), widthDp));
+
+        int width = Math.max(Math.round(ViewUtils.dpToPx(getContext(), MIN_TOUCH_WIDTH_DP)),
+            mBarWidthPx + Math.round(ViewUtils.dpToPx(getContext(), 8)));
+        if (getLayoutParams() != null && getLayoutParams().width != width) {
+            getLayoutParams().width = width;
+            setLayoutParams(getLayoutParams());
+        }
+        invalidate();
+    }
+
+    /** @return The height of the touch area, which is the length of the bar plus a margin on both ends. */
+    public int getTouchHeightPx() {
+        return mBarLengthPx + Math.round(ViewUtils.dpToPx(getContext(), 2 * TOUCH_MARGIN_DP));
+    }
+
+    /**
      * Set the length of the bar, which also sets the height of the touch area, since it is the bar plus a
      * margin on both ends.
      */
     public void setHandleLengthDp(int lengthDp) {
         mBarLengthPx = Math.round(ViewUtils.dpToPx(getContext(), lengthDp));
 
-        int height = mBarLengthPx + Math.round(ViewUtils.dpToPx(getContext(), 2 * TOUCH_MARGIN_DP));
+        int height = getTouchHeightPx();
         if (getLayoutParams() != null && getLayoutParams().height != height) {
             getLayoutParams().height = height;
             setLayoutParams(getLayoutParams());
@@ -117,10 +141,9 @@ public final class DrawerHandleView extends View {
 
         // The bar is drawn at the very start of the view, since the view is flush with the edge of the
         // screen, and is centered in the touch area in the other direction.
-        float barWidth = ViewUtils.dpToPx(getContext(), BAR_WIDTH_DP);
         float top = (getHeight() - mBarLengthPx) / 2f;
 
-        canvas.drawRect(0, top, barWidth, top + mBarLengthPx, mPaint);
+        canvas.drawRect(0, top, mBarWidthPx, top + mBarLengthPx, mPaint);
     }
 
     @Override

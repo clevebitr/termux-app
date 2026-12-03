@@ -263,6 +263,8 @@
             <string name="termux_appearance_drawer_header">Sessions drawer</string>
             <string name="termux_appearance_drawer_open_mode_title">How to open</string>
             <string name="termux_appearance_drawer_open_mode_summary">The edge handle, the edge swipe, both or neither</string>
+            <string name="termux_appearance_drawer_handle_width_title">Handle thickness</string>
+            <string name="termux_appearance_drawer_handle_width_summary">The width of the bar in dp</string>
             <string name="termux_appearance_drawer_handle_length_title">Handle length</string>
             <string name="termux_appearance_drawer_handle_length_summary">The length of the bar in dp</string>
             <string name="termux_appearance_drawer_handle_opacity_title">Handle opacity</string>

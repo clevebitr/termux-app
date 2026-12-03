@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.properties.ForkProperties;
+import com.termux.app.properties.ForkPropertyKeys;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
@@ -41,6 +42,11 @@ public final class DrawerConfig {
 
     public static final String DEFAULT_MODE = MODE_AUTO;
 
+    /** The thickness of the bar of the handle in dp, and its limits. */
+    public static final int DEFAULT_HANDLE_WIDTH_DP = 3;
+    public static final int MIN_HANDLE_WIDTH_DP = 2;
+    public static final int MAX_HANDLE_WIDTH_DP = 16;
+
     /** The length and the limits of the bar of the handle in dp, which stays small enough to be excluded. */
     public static final int DEFAULT_HANDLE_LENGTH_DP = 96;
     public static final int MIN_HANDLE_LENGTH_DP = 24;
@@ -60,6 +66,8 @@ public final class DrawerConfig {
     @NonNull
     public final String mode;
 
+    /** The thickness of the bar of the handle in dp. */
+    public final int handleWidthDp;
     /** The length of the bar of the handle in dp. */
     public final int handleLengthDp;
     /** The opacity of the bar of the handle in percent. */
@@ -68,12 +76,14 @@ public final class DrawerConfig {
     public final int handlePositionPercent;
 
     public DrawerConfig() {
-        this(DEFAULT_MODE, DEFAULT_HANDLE_LENGTH_DP, DEFAULT_HANDLE_OPACITY_PERCENT,
-            DEFAULT_HANDLE_POSITION_PERCENT);
+        this(DEFAULT_MODE, DEFAULT_HANDLE_WIDTH_DP, DEFAULT_HANDLE_LENGTH_DP,
+            DEFAULT_HANDLE_OPACITY_PERCENT, DEFAULT_HANDLE_POSITION_PERCENT);
     }
 
-    public DrawerConfig(@NonNull String mode, int handleLengthDp, int handleOpacityPercent, int handlePositionPercent) {
+    public DrawerConfig(@NonNull String mode, int handleWidthDp, int handleLengthDp,
+                        int handleOpacityPercent, int handlePositionPercent) {
         this.mode = mode;
+        this.handleWidthDp = handleWidthDp;
         this.handleLengthDp = handleLengthDp;
         this.handleOpacityPercent = handleOpacityPercent;
         this.handlePositionPercent = handlePositionPercent;
@@ -111,6 +121,9 @@ public final class DrawerConfig {
             mode = DEFAULT_MODE;
         }
 
+        int handleWidthDp = ForkProperties.getInt(LOG_TAG, properties,
+            ForkPropertyKeys.DRAWER_HANDLE_WIDTH,
+            DEFAULT_HANDLE_WIDTH_DP, MIN_HANDLE_WIDTH_DP, MAX_HANDLE_WIDTH_DP);
         int handleLengthDp = ForkProperties.getInt(LOG_TAG, properties,
             TermuxPropertyConstants.KEY_DRAWER_HANDLE_LENGTH,
             DEFAULT_HANDLE_LENGTH_DP, MIN_HANDLE_LENGTH_DP, MAX_HANDLE_LENGTH_DP);
@@ -121,6 +134,6 @@ public final class DrawerConfig {
             TermuxPropertyConstants.KEY_DRAWER_HANDLE_POSITION,
             DEFAULT_HANDLE_POSITION_PERCENT, MIN_HANDLE_POSITION_PERCENT, MAX_HANDLE_POSITION_PERCENT);
 
-        return new DrawerConfig(mode, handleLengthDp, handleOpacityPercent, handlePositionPercent);
+        return new DrawerConfig(mode, handleWidthDp, handleLengthDp, handleOpacityPercent, handlePositionPercent);
     }
 }
