@@ -47,7 +47,7 @@ public class NotificationPreferencesFragment extends PreferenceFragmentCompat {
         }
 
         PreferenceManager preferenceManager = getPreferenceManager();
-        preferenceManager.setPreferenceDataStore(NotificationPreferencesDataStore.getInstance(context));
+        preferenceManager.setPreferenceDataStore(TermuxPropertyPreferenceDataStore.getInstance(context, false));
 
         setPreferencesFromResource(R.xml.termux_notification_preferences, rootKey);
 
@@ -56,30 +56,6 @@ public class NotificationPreferencesFragment extends PreferenceFragmentCompat {
         SettingsSearchNavigation.applyPendingHighlight(this);
 
         PreferenceAccentUtils.applyAccent(this);
-    }
-
-}
-
-/**
- * A {@link TermuxPropertyPreferenceDataStore} for the `termux.properties` file entries shown in
- * {@link NotificationPreferencesFragment}.
- *
- * The notification configuration is reloaded whenever the properties are reloaded, so the activity does
- * not have to be recreated for the changes to take effect.
- */
-class NotificationPreferencesDataStore extends TermuxPropertyPreferenceDataStore {
-
-    private static NotificationPreferencesDataStore mInstance;
-
-    private NotificationPreferencesDataStore(Context context) {
-        super(context, false);
-    }
-
-    public static synchronized NotificationPreferencesDataStore getInstance(Context context) {
-        if (mInstance == null) {
-            mInstance = new NotificationPreferencesDataStore(context);
-        }
-        return mInstance;
     }
 
 }

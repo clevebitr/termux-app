@@ -57,7 +57,7 @@ public class VolumeKeysPreferencesFragment extends PreferenceFragmentCompat {
         mRootKey = rootKey;
 
         PreferenceManager preferenceManager = getPreferenceManager();
-        preferenceManager.setPreferenceDataStore(VolumeKeysPreferencesDataStore.getInstance(context));
+        preferenceManager.setPreferenceDataStore(TermuxPropertyPreferenceDataStore.getInstance(context, false));
 
         setPreferencesFromResource(R.xml.termux_volume_keys_preferences, rootKey);
 
@@ -121,39 +121,14 @@ public class VolumeKeysPreferencesFragment extends PreferenceFragmentCompat {
         Context context = getContext();
         if (context == null) return;
 
-        VolumeKeysPreferencesDataStore.getInstance(context).resetActions();
+        TermuxPropertyPreferenceDataStore dataStore =
+            TermuxPropertyPreferenceDataStore.getInstance(context, false);
+        for (String key : VolumeKeysExtension.ownedProperties()) dataStore.resetToDefault(key);
 
         Toast.makeText(context, R.string.termux_volume_key_actions_reset_done, Toast.LENGTH_SHORT).show();
 
         // Recreate the preferences, so that the restored default values are shown.
         setPreferencesFromResource(R.xml.termux_volume_keys_preferences, mRootKey);
         setupActionPreferences();
-    }
-}
-
-/**
- * A {@link TermuxPropertyPreferenceDataStore} for the `volume-*` properties, which are read whenever a key is
- * pressed, so the activity does not have to be recreated for a change to take effect.
- */
-class VolumeKeysPreferencesDataStore extends TermuxPropertyPreferenceDataStore {
-
-    private static VolumeKeysPreferencesDataStore mInstance;
-
-    private VolumeKeysPreferencesDataStore(Context context) {
-        super(context, false);
-    }
-
-    static synchronized VolumeKeysPreferencesDataStore getInstance(Context context) {
-        if (mInstance == null) {
-            mInstance = new VolumeKeysPreferencesDataStore(context);
-        }
-        return mInstance;
-    }
-
-    /** Comment out the action properties, so that the defaults of {@link TermuxPropertyConstants} are used. */
-    void resetActions() {
-        for (String key : VolumeKeysExtension.ownedProperties()) {
-            setTermuxPropertyValue(key, null);
-        }
     }
 }

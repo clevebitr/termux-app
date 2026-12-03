@@ -30,7 +30,7 @@ public class TerminalKeyboardPreferencesFragment extends PreferenceFragmentCompa
         mRootKey = rootKey;
 
         PreferenceManager preferenceManager = getPreferenceManager();
-        preferenceManager.setPreferenceDataStore(TerminalKeyboardPreferencesDataStore.getInstance(context));
+        preferenceManager.setPreferenceDataStore(TermuxPropertyPreferenceDataStore.getInstance(context, false));
 
         setPreferencesFromResource(R.xml.termux_keyboard_preferences, rootKey);
 
@@ -40,30 +40,5 @@ public class TerminalKeyboardPreferencesFragment extends PreferenceFragmentCompa
 
         PreferenceAccentUtils.applyAccent(this);
     }
-
-}
-
-/**
- * A {@link TermuxPropertyPreferenceDataStore} for the `termux.properties` file entries shown in
- * {@link TerminalKeyboardPreferencesFragment}, which are the input method, key behaviour and extra
- * keys colors related properties.
- */
-class TerminalKeyboardPreferencesDataStore extends TermuxPropertyPreferenceDataStore {
-
-    private static TerminalKeyboardPreferencesDataStore mInstance;
-
-    private TerminalKeyboardPreferencesDataStore(Context context) {
-        // The properties shown in this screen are read whenever they are needed, so the activity
-        // does not have to be recreated for the changes to take effect.
-        super(context, false);
-    }
-
-    public static synchronized TerminalKeyboardPreferencesDataStore getInstance(Context context) {
-        if (mInstance == null) {
-            mInstance = new TerminalKeyboardPreferencesDataStore(context);
-        }
-        return mInstance;
-    }
-
 
 }

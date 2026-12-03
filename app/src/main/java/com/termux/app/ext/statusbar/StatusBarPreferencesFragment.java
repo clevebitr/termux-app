@@ -48,7 +48,7 @@ public class StatusBarPreferencesFragment extends PreferenceFragmentCompat {
         }
 
         PreferenceManager preferenceManager = getPreferenceManager();
-        preferenceManager.setPreferenceDataStore(StatusBarPreferencesDataStore.getInstance(context));
+        preferenceManager.setPreferenceDataStore(TermuxPropertyPreferenceDataStore.getInstance(context, false));
 
         setPreferencesFromResource(R.xml.termux_status_bar_preferences, rootKey);
 
@@ -57,30 +57,6 @@ public class StatusBarPreferencesFragment extends PreferenceFragmentCompat {
         SettingsSearchNavigation.applyPendingHighlight(this);
 
         PreferenceAccentUtils.applyAccent(this);
-    }
-
-}
-
-/**
- * A {@link TermuxPropertyPreferenceDataStore} for the `termux.properties` file entries shown in
- * {@link StatusBarPreferencesFragment}.
- *
- * The status bar is rebuilt whenever the properties are reloaded, so the activity does not have to
- * be recreated for the changes to take effect.
- */
-class StatusBarPreferencesDataStore extends TermuxPropertyPreferenceDataStore {
-
-    private static StatusBarPreferencesDataStore mInstance;
-
-    private StatusBarPreferencesDataStore(Context context) {
-        super(context, false);
-    }
-
-    public static synchronized StatusBarPreferencesDataStore getInstance(Context context) {
-        if (mInstance == null) {
-            mInstance = new StatusBarPreferencesDataStore(context);
-        }
-        return mInstance;
     }
 
 }

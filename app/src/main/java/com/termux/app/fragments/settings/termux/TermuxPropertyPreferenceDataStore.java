@@ -27,7 +27,10 @@ import java.util.Set;
  * A change made by the user is applied to the running termux app immediately, without having to
  * restart the app. The preference key must be equal to the property key.
  */
-public abstract class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
+public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
+
+    private static TermuxPropertyPreferenceDataStore sSharedInstance;
+    private static TermuxPropertyPreferenceDataStore sSharedRecreateActivityInstance;
 
     private final Context mContext;
 
@@ -53,6 +56,27 @@ public abstract class TermuxPropertyPreferenceDataStore extends PreferenceDataSt
     protected TermuxPropertyPreferenceDataStore(Context context, boolean recreateActivity) {
         mContext = context.getApplicationContext();
         mRecreateActivity = recreateActivity;
+    }
+
+    /**
+     * @return The data store shared by the settings pages whose properties are read when they are needed, or the
+     *         one shared by the pages whose properties are only read when the activity is created.
+     *
+     * <p>The instance is shared instead of one being created per page, since the store keeps no state except the
+     * value that was last read per key. A page that needs a different behaviour overrides the getters and puts of
+     * the store, like {@code AppearancePreferencesDataStore}, and keeps its own instance.</p>
+     */
+    @NonNull
+    public static synchronized TermuxPropertyPreferenceDataStore getInstance(@NonNull Context context,
+                                                                             boolean recreateActivity) {
+        if (recreateActivity) {
+            if (sSharedRecreateActivityInstance == null)
+                sSharedRecreateActivityInstance = new TermuxPropertyPreferenceDataStore(context, true);
+            return sSharedRecreateActivityInstance;
+        }
+
+        if (sSharedInstance == null) sSharedInstance = new TermuxPropertyPreferenceDataStore(context, false);
+        return sSharedInstance;
     }
 
     protected Context getContext() {

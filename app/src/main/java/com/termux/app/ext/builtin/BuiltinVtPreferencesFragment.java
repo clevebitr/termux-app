@@ -43,7 +43,7 @@ public class BuiltinVtPreferencesFragment extends PreferenceFragmentCompat {
         }
 
         PreferenceManager preferenceManager = getPreferenceManager();
-        preferenceManager.setPreferenceDataStore(BuiltinVtPreferencesDataStore.getInstance(context));
+        preferenceManager.setPreferenceDataStore(TermuxPropertyPreferenceDataStore.getInstance(context, false));
 
         setPreferencesFromResource(R.xml.termux_builtin_vt_preferences, rootKey);
 
@@ -63,26 +63,5 @@ public class BuiltinVtPreferencesFragment extends PreferenceFragmentCompat {
         screen.addPreference(notice);
         setPreferenceScreen(screen);
         PreferenceAccentUtils.applyAccent(this);
-    }
-}
-
-/**
- * A {@link TermuxPropertyPreferenceDataStore} for the terminal behaviours on this page, which are read whenever
- * the terminal view is created or reloaded, so the activity does not have to be recreated for a change to take
- * effect.
- */
-class BuiltinVtPreferencesDataStore extends TermuxPropertyPreferenceDataStore {
-
-    private static BuiltinVtPreferencesDataStore mInstance;
-
-    private BuiltinVtPreferencesDataStore(Context context) {
-        super(context, false);
-    }
-
-    static synchronized BuiltinVtPreferencesDataStore getInstance(Context context) {
-        if (mInstance == null) {
-            mInstance = new BuiltinVtPreferencesDataStore(context);
-        }
-        return mInstance;
     }
 }

@@ -48,7 +48,7 @@ public class TerminalMenuPreferencesFragment extends PreferenceFragmentCompat {
         }
 
         PreferenceManager preferenceManager = getPreferenceManager();
-        preferenceManager.setPreferenceDataStore(TerminalMenuPreferencesDataStore.getInstance(context));
+        preferenceManager.setPreferenceDataStore(TermuxPropertyPreferenceDataStore.getInstance(context, false));
 
         setPreferencesFromResource(R.xml.termux_terminal_menu_preferences, rootKey);
 
@@ -57,30 +57,6 @@ public class TerminalMenuPreferencesFragment extends PreferenceFragmentCompat {
         SettingsSearchNavigation.applyPendingHighlight(this);
 
         PreferenceAccentUtils.applyAccent(this);
-    }
-
-}
-
-/**
- * A {@link TermuxPropertyPreferenceDataStore} for the `termux.properties` file entries shown in
- * {@link TerminalMenuPreferencesFragment}.
- *
- * The menu configuration is reloaded whenever the properties are reloaded, so the activity does not have
- * to be recreated for the changes to take effect.
- */
-class TerminalMenuPreferencesDataStore extends TermuxPropertyPreferenceDataStore {
-
-    private static TerminalMenuPreferencesDataStore mInstance;
-
-    private TerminalMenuPreferencesDataStore(Context context) {
-        super(context, false);
-    }
-
-    public static synchronized TerminalMenuPreferencesDataStore getInstance(Context context) {
-        if (mInstance == null) {
-            mInstance = new TerminalMenuPreferencesDataStore(context);
-        }
-        return mInstance;
     }
 
 }

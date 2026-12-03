@@ -94,7 +94,7 @@
 | `SettingsSearchNavigation` | `fragments/settings/SettingsSearchNavigation.java` | 打开搜索结果并高亮；打开前校验扩展状态与条目可见性 | 不要绕过它直接 `startActivity` 打开设置页 |
 | `PreferenceResetUtils` | `fragments/settings/termux/PreferenceResetUtils.java` | 长按复位单项设置 | 不要另写长按复位 |
 | `PreferenceAccentUtils` | `fragments/settings/PreferenceAccentUtils.java` | 设置页强调色 | 不要另写强调色 |
-| `TermuxPropertyPreferenceDataStore` | `fragments/settings/termux/TermuxPropertyPreferenceDataStore.java` | 偏好项 ↔ `termux.properties` 键（公开抽象基类，供跨包继承） | 不要另写属性读写桥 |
+| `TermuxPropertyPreferenceDataStore` | `fragments/settings/termux/TermuxPropertyPreferenceDataStore.java` | 偏好项 ↔ `termux.properties` 键；`getInstance(context, recreateActivity)` 返回全应用共享的实例（`recreateActivity` 区分两组属性） | 不要另写属性读写桥，也不要再为每个设置页新建同构子类；只有需要覆写读写方法时才继承 |
 | `SettingsActivity` / `SettingsPreferenceFragment` | `fragments/settings/` | 设置入口与页面容器 | 不要新建设置 Activity |
 
 ---
