@@ -157,6 +157,8 @@ public final class PreferenceAccentUtils {
         });
 
         for (int i = 0; i < list.getChildCount(); i++) tintView(list.getChildAt(i), accentColor);
+
+        SettingsKeyboardNavigation.install(fragment, list);
     }
 
     /** Tint the widgets of {@code view} and of its children with {@code accentColor}. */

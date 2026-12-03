@@ -26,6 +26,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.TermuxActivity;
+import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.widget.ColorSchemeColors;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
@@ -113,6 +115,12 @@ public final class ShellCommandPalette {
         final List<ShellCommand> filtered = new ArrayList<>(commands);
         final CommandAdapter adapter = new CommandAdapter(activity, filtered, foreground, accent);
         list.setAdapter(adapter);
+        list.setFocusable(true);
+
+        NavigationKeymap keymap = activity instanceof TermuxActivity
+            ? ((TermuxActivity) activity).getNavigationKeymap() : NavigationKeymap.defaults();
+        final NavigationKeymap.Matcher listMatcher =
+            new NavigationKeymap.Matcher(keymap, NavigationKeymap.listIds());
 
         TerminalDialogBuilder.Style style = new TerminalDialogBuilder.Style(foreground, background, accent,
             TerminalDialogStyles.DIALOG_CORNER_DP, 1, TITLE_FONT_SIZE_SP, false);
@@ -174,8 +182,60 @@ public final class ShellCommandPalette {
             }
             return false;
         };
-        input.setOnKeyListener(shortcutListener);
-        list.setOnKeyListener(shortcutListener);
+        // Tab moves the focus between the filter and the list, so that the vim keys of the list cannot swallow
+        // the text that the user wants to type into the filter.
+        View.OnKeyListener vimListener = (view, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_TAB) {
+                input.requestFocus();
+                return true;
+            }
+
+            String id = listMatcher.onKeyEvent(event);
+            if (id == null) return false;
+
+            int count = filtered.size();
+            int position = Math.max(0, list.getSelectedItemPosition());
+            switch (id) {
+                case NavigationKeymap.ID_LIST_DOWN:
+                    list.setSelection(Math.min(count - 1, position + 1));
+                    return true;
+                case NavigationKeymap.ID_LIST_UP:
+                    list.setSelection(Math.max(0, position - 1));
+                    return true;
+                case NavigationKeymap.ID_LIST_TOP:
+                    list.setSelection(0);
+                    return true;
+                case NavigationKeymap.ID_LIST_BOTTOM:
+                    list.setSelection(count - 1);
+                    return true;
+                case NavigationKeymap.ID_LIST_PAGE_DOWN:
+                    list.setSelection(Math.min(count - 1, position + 8));
+                    return true;
+                case NavigationKeymap.ID_LIST_PAGE_UP:
+                    list.setSelection(Math.max(0, position - 8));
+                    return true;
+                case NavigationKeymap.ID_LIST_OPEN:
+                    if (count > 0)
+                        list.performItemClick(list, position, adapter.getItemId(position));
+                    return true;
+                case NavigationKeymap.ID_LIST_BACK:
+                    dialog.dismiss();
+                    return true;
+                default:
+                    return false;
+            }
+        };
+
+        input.setOnKeyListener((view, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_TAB) {
+                list.requestFocus();
+                return true;
+            }
+            return shortcutListener.onKey(view, keyCode, event);
+        });
+        list.setOnKeyListener((view, keyCode, event) ->
+            vimListener.onKey(view, keyCode, event) || shortcutListener.onKey(view, keyCode, event));
 
         input.requestFocus();
         if (dialog.getWindow() != null) {

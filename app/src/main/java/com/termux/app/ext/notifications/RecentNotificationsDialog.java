@@ -12,11 +12,14 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
+import com.termux.app.keyboard.NavigationKeymap;
+import com.termux.app.properties.ForkProperties;
 import com.termux.app.widget.ColorSchemeColors;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.terminal.TerminalNotification;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -80,6 +83,7 @@ public final class RecentNotificationsDialog {
         // The dialog does not exist before it is shown, so the click of a row reaches it through this holder.
         final Dialog[] dialogHolder = new Dialog[1];
 
+        final List<View> rows = new ArrayList<>();
         for (RecentNotifications.Entry entry : entries) {
             View row = createRow(context, config, entry, foreground, accent);
             row.setOnClickListener(v -> {
@@ -88,7 +92,10 @@ public final class RecentNotificationsDialog {
             });
             list.addView(row, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            rows.add(row);
         }
+
+        installKeyboardNavigation(context, list, rows, accent, dialogHolder);
 
         // The corner radius of the notifications is the one of the cards over the terminal, while the window
         // of the dialog always uses the radius of a dialog, so that it matches the other dialogs of the app.
@@ -108,6 +115,79 @@ public final class RecentNotificationsDialog {
         builder.addButton(context.getString(android.R.string.cancel), null);
 
         dialogHolder[0] = builder.show();
+        list.post(list::requestFocus);
+    }
+
+    /**
+     * Let the list be navigated with the vim keys: j/k move the selection, gg/G jump to the ends, Enter opens
+     * the selected notification and Esc closes the dialog.
+     */
+    private static void installKeyboardNavigation(@NonNull Context context, @NonNull LinearLayout list,
+                                                  @NonNull List<View> rows, int accent,
+                                                  @NonNull Dialog[] dialogHolder) {
+        if (rows.isEmpty()) return;
+
+        list.setFocusable(true);
+        list.setFocusableInTouchMode(true);
+        NavigationKeymap.Matcher matcher = new NavigationKeymap.Matcher(
+            NavigationKeymap.parse(ForkProperties.readTermuxProperties()), NavigationKeymap.listIds());
+
+        int[] selected = {0};
+        Runnable updateSelection = () -> {
+            for (int index = 0; index < rows.size(); index++) {
+                View row = rows.get(index);
+                boolean isSelected = index == selected[0];
+                row.setBackground(TerminalDialogStyles.createRowBackground(context,
+                    isSelected ? accent : TerminalDialogStyles.withAlpha(accent, 0.45f)));
+                row.setAlpha(isSelected ? 1f : 0.7f);
+            }
+            View row = rows.get(selected[0]);
+            row.requestRectangleOnScreen(new android.graphics.Rect(0, 0, row.getWidth(), row.getHeight()));
+        };
+        updateSelection.run();
+
+        list.setOnKeyListener((view, keyCode, event) -> {
+            if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+
+            String id = matcher.onKeyEvent(event);
+            if (id == null) return false;
+
+            int last = rows.size() - 1;
+            boolean selectionChanged = true;
+            switch (id) {
+                case NavigationKeymap.ID_LIST_DOWN:
+                    selected[0] = Math.min(last, selected[0] + 1);
+                    break;
+                case NavigationKeymap.ID_LIST_UP:
+                    selected[0] = Math.max(0, selected[0] - 1);
+                    break;
+                case NavigationKeymap.ID_LIST_TOP:
+                    selected[0] = 0;
+                    break;
+                case NavigationKeymap.ID_LIST_BOTTOM:
+                    selected[0] = last;
+                    break;
+                case NavigationKeymap.ID_LIST_PAGE_DOWN:
+                    selected[0] = Math.min(last, selected[0] + 8);
+                    break;
+                case NavigationKeymap.ID_LIST_PAGE_UP:
+                    selected[0] = Math.max(0, selected[0] - 8);
+                    break;
+                case NavigationKeymap.ID_LIST_OPEN:
+                    rows.get(selected[0]).performClick();
+                    selectionChanged = false;
+                    break;
+                case NavigationKeymap.ID_LIST_BACK:
+                    if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+                    selectionChanged = false;
+                    break;
+                default:
+                    return false;
+            }
+
+            if (selectionChanged) updateSelection.run();
+            return true;
+        });
     }
 
     /** @return The row of {@code entry}, which shows the time, the title and the details of it. */

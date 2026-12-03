@@ -1,16 +1,24 @@
 package com.termux.app.ext.drawer;
 
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.ListView;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.ext.api.Extension;
 import com.termux.app.ext.api.ExtensionContext;
 import com.termux.app.ext.api.ExtensionViewSlot;
+import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.terminal.TerminalSession;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -39,6 +47,9 @@ public final class DrawerExtension implements Extension {
     private TerminalDrawerController mController;
     @Nullable
     private TermuxSessionsListViewController mSessionsAdapter;
+    @Nullable
+    private NavigationKeymap.Matcher mListKeyMatcher;
+    private boolean mDrawerListenerInstalled;
 
     @NonNull
     @Override
@@ -93,6 +104,9 @@ public final class DrawerExtension implements Extension {
         if (mController == null) return;
         mController.reloadConfig();
         mController.updateColors(mActivity != null ? mActivity.getCurrentSession() : null);
+        if (mActivity != null)
+            mListKeyMatcher = new NavigationKeymap.Matcher(mActivity.getNavigationKeymap(),
+                NavigationKeymap.listIds());
     }
 
     @Override
@@ -104,6 +118,8 @@ public final class DrawerExtension implements Extension {
             mController.closeDrawer();
         }
         mSessionsAdapter = null;
+        mListKeyMatcher = null;
+        mDrawerListenerInstalled = false;
         mController = null;
         mActivity = null;
     }
@@ -169,8 +185,126 @@ public final class DrawerExtension implements Extension {
                 ? activity.getTermuxService().getTermuxSessions() : new java.util.ArrayList<>(),
             mController);
         listView.setAdapter(mSessionsAdapter);
+        listView.setFocusableInTouchMode(true);
         listView.setOnItemClickListener(mSessionsAdapter);
         listView.setOnItemLongClickListener(mSessionsAdapter);
+        mListKeyMatcher = new NavigationKeymap.Matcher(activity.getNavigationKeymap(),
+            NavigationKeymap.listIds());
+        listView.setOnKeyListener((view, keyCode, event) -> handleListKey(listView, event));
+        installDrawerFocusListener(activity);
         if (mController != null) mController.setSessionsListAdapter(mSessionsAdapter);
+    }
+
+    /** Give the session list the focus while the drawer is open, so that the vim keys reach it. */
+    private void installDrawerFocusListener(@NonNull TermuxActivity activity) {
+        DrawerLayout drawer = activity.getDrawer();
+        if (drawer == null || mDrawerListenerInstalled) return;
+        mDrawerListenerInstalled = true;
+
+        drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerOpened(@NonNull View drawerView) {
+                if (mController == null) return;
+                ListView listView = mController.getSessionsListView();
+                if (listView == null) return;
+                selectCurrentSession(listView);
+                listView.requestFocus();
+            }
+
+            @Override
+            public void onDrawerClosed(@NonNull View drawerView) {
+                if (mListKeyMatcher != null) mListKeyMatcher.reset();
+                if (activity.getTerminalView() != null) activity.getTerminalView().requestFocus();
+            }
+        });
+    }
+
+    /** @return Whether {@code event} was handled by a vim key of the session list. */
+    private boolean handleListKey(@NonNull ListView listView, @NonNull KeyEvent event) {
+        if (mListKeyMatcher == null || mActivity == null) return false;
+
+        String id = mListKeyMatcher.onKeyEvent(event);
+        if (id == null) return false;
+
+        int count = listView.getAdapter() != null ? listView.getAdapter().getCount() : 0;
+        int position = Math.max(0, listView.getSelectedItemPosition());
+
+        switch (id) {
+            case NavigationKeymap.ID_LIST_DOWN:
+                return moveSelection(listView, Math.min(count - 1, position + 1), count);
+            case NavigationKeymap.ID_LIST_UP:
+                return moveSelection(listView, Math.max(0, position - 1), count);
+            case NavigationKeymap.ID_LIST_TOP:
+                return moveSelection(listView, 0, count);
+            case NavigationKeymap.ID_LIST_BOTTOM:
+                return moveSelection(listView, count - 1, count);
+            case NavigationKeymap.ID_LIST_PAGE_DOWN:
+                return moveSelection(listView, Math.min(count - 1, position + 10), count);
+            case NavigationKeymap.ID_LIST_PAGE_UP:
+                return moveSelection(listView, Math.max(0, position - 10), count);
+            case NavigationKeymap.ID_LIST_OPEN:
+                if (count > 0)
+                    listView.performItemClick(listView, position,
+                        listView.getAdapter().getItemId(position));
+                return true;
+            case NavigationKeymap.ID_LIST_CLOSE:
+                closeSelectedSession(listView, position);
+                return true;
+            case NavigationKeymap.ID_LIST_RENAME:
+                renameSelectedSession(listView, position);
+                return true;
+            case NavigationKeymap.ID_LIST_BACK:
+                if (mController != null) mController.closeDrawer();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private boolean moveSelection(@NonNull ListView listView, int position, int count) {
+        if (count <= 0) return true;
+        listView.setSelection(position);
+        listView.setItemChecked(position, true);
+        return true;
+    }
+
+    /** Select the row of the session that the active pane shows, like when the drawer is opened by touch. */
+    private void selectCurrentSession(@NonNull ListView listView) {
+        if (mActivity == null) return;
+        TerminalSession currentSession = mActivity.getCurrentSession();
+        int count = listView.getAdapter() != null ? listView.getAdapter().getCount() : 0;
+
+        for (int index = 0; index < count; index++) {
+            Object item = listView.getAdapter().getItem(index);
+            if (!(item instanceof TermuxSession)) continue;
+            if (((TermuxSession) item).getTerminalSession() != currentSession) continue;
+            listView.setSelection(index);
+            listView.setItemChecked(index, true);
+            return;
+        }
+    }
+
+    /** Select the session of the row and ask for the confirmation to close it. */
+    private void closeSelectedSession(@NonNull ListView listView, int position) {
+        TerminalSession session = sessionAt(listView, position);
+        if (session == null || mActivity == null) return;
+        if (session != mActivity.getCurrentSession())
+            mActivity.getTermuxTerminalSessionClient().setCurrentSession(session);
+        mActivity.killSession();
+    }
+
+    /** Rename the session of the row, like the long press of it does. */
+    private void renameSelectedSession(@NonNull ListView listView, int position) {
+        TerminalSession session = sessionAt(listView, position);
+        if (session == null || mActivity == null) return;
+        mActivity.getTermuxTerminalSessionClient().renameSession(session);
+    }
+
+    @Nullable
+    private TerminalSession sessionAt(@NonNull ListView listView, int position) {
+        if (listView.getAdapter() == null || position < 0 || position >= listView.getAdapter().getCount())
+            return null;
+        Object item = listView.getAdapter().getItem(position);
+        return item instanceof TermuxSession ? ((TermuxSession) item).getTerminalSession() : null;
     }
 }

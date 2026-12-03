@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.KeyEvent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
@@ -157,6 +158,12 @@ public final class TerminalDialogBuilder {
         if (!mButtons.isEmpty()) root.addView(createFooter());
 
         dialog.setContentView(root);
+        // Escape closes every terminal dialog, like it leaves the lists that the keyboard navigation drives.
+        dialog.setOnKeyListener((dismissedDialog, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN || keyCode != KeyEvent.KEYCODE_ESCAPE) return false;
+            dismissedDialog.dismiss();
+            return true;
+        });
 
         dialog.show();
 
