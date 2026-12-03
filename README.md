@@ -201,6 +201,10 @@ verifies that every APK carries the same signing certificate and publishes the r
 `fork-latest` pre-release. Without the repository secrets `TERMUX_KEYSTORE_BASE64`,
 `TERMUX_KEYSTORE_PASSWORD`, `TERMUX_KEY_ALIAS` and `TERMUX_KEY_PASSWORD` it builds debug APKs with
 the public test key; with them it builds release APKs signed with that keystore.
+
+The fork build sets the `versionName` to `<upstream version>+<first 7 characters of the commit hash>`,
+so the about dialog, a crash report and `termux-info` tell which commit a build is from instead of
+showing the same version as an official upstream build. The APK file name carries the same hash.
 ##
 
 
