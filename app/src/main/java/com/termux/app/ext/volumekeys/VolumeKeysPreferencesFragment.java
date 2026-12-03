@@ -1,22 +1,18 @@
 package com.termux.app.ext.volumekeys;
 
 import android.content.Context;
-import android.os.Bundle;
 import android.widget.Toast;
 
 import androidx.annotation.Keep;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.XmlRes;
 import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.PreferenceManager;
-import androidx.preference.PreferenceScreen;
 
 import com.termux.R;
-import com.termux.app.ext.host.ExtensionHost;
-import com.termux.app.fragments.settings.PreferenceAccentUtils;
-import com.termux.app.fragments.settings.SettingsSearchNavigation;
-import com.termux.app.fragments.settings.termux.PreferenceResetUtils;
+import com.termux.app.fragments.settings.ExtensionPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TermuxPropertyPreferenceDataStore;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
@@ -26,47 +22,30 @@ import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
  * <p>行为 — 偏好项写入 `volume-*` 属性，与用户手改 `termux.properties` 等价；`volume-*-send-keys` 只在对应动作
  * 为「发送按键序列」时显示，避免大多数用户看到两个无效条目；复位入口把六个属性注释掉，回到默认值。</p>
  *
- * <p>约束 — 必须复用 {@link TermuxPropertyPreferenceDataStore} 以避免各页重复实现属性读写；页面进入前必须
- * 检查所属扩展是否启用，禁用时只显示停用说明。</p>
+ * <p>约束 — 闸门、属性读写与复位监听由 {@link ExtensionPreferencesFragment} 安装，本页只追加动作联动与复位逻辑，
+ * 不得另写一套属性读写。</p>
  */
 @Keep
-public class VolumeKeysPreferencesFragment extends PreferenceFragmentCompat {
+public class VolumeKeysPreferencesFragment extends ExtensionPreferencesFragment {
 
     /** The root key the preferences were created with, required to recreate them after a reset. */
     private String mRootKey;
 
+    @NonNull
     @Override
-    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        Context context = getContext();
-        if (context == null) return;
+    protected String getExtensionId() {
+        return VolumeKeysExtension.ID;
+    }
 
-        // The page can be reached from a search result or a restored back stack even while the extension is
-        // disabled, so it refuses to edit the properties instead of relying on the hidden entry alone.
-        if (!ExtensionHost.get(context).isRunning(VolumeKeysExtension.ID)) {
-            PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(context);
-            Preference notice = new Preference(context);
-            notice.setTitle(R.string.termux_extensions_page_disabled_title);
-            notice.setSummary(R.string.termux_extensions_page_disabled_summary);
-            notice.setSelectable(false);
-            screen.addPreference(notice);
-            setPreferenceScreen(screen);
-            PreferenceAccentUtils.applyAccent(this);
-            return;
-        }
+    @XmlRes
+    @Override
+    protected int getPreferencesRes() {
+        return R.xml.termux_volume_keys_preferences;
+    }
 
+    @Override
+    protected void onPreferencesCreated(@Nullable String rootKey) {
         mRootKey = rootKey;
-
-        PreferenceManager preferenceManager = getPreferenceManager();
-        preferenceManager.setPreferenceDataStore(TermuxPropertyPreferenceDataStore.getInstance(context, false));
-
-        setPreferencesFromResource(R.xml.termux_volume_keys_preferences, rootKey);
-
-        PreferenceResetUtils.installResetOnLongClick(this);
-
-        SettingsSearchNavigation.applyPendingHighlight(this);
-
-        PreferenceAccentUtils.applyAccent(this);
-
         setupActionPreferences();
     }
 

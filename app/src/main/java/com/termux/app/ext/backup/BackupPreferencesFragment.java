@@ -1,21 +1,18 @@
 package com.termux.app.ext.backup;
 
 import android.content.Context;
-import android.os.Bundle;
 import android.widget.Toast;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.XmlRes;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.PreferenceScreen;
+import androidx.preference.PreferenceDataStore;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
-import com.termux.app.ext.host.ExtensionHost;
-import com.termux.app.fragments.settings.PreferenceAccentUtils;
-import com.termux.app.fragments.settings.termux.PreferenceResetUtils;
-import com.termux.app.fragments.settings.SettingsSearchNavigation;
+import com.termux.app.fragments.settings.ExtensionPreferencesFragment;
 
 import java.io.File;
 
@@ -30,28 +27,31 @@ import java.io.File;
  * commands of the user; the notice says so.</p>
  */
 @Keep
-public class BackupPreferencesFragment extends PreferenceFragmentCompat {
+public class BackupPreferencesFragment extends ExtensionPreferencesFragment {
+
+    @NonNull
+    @Override
+    protected String getExtensionId() {
+        return BackupExtension.ID;
+    }
+
+    @XmlRes
+    @Override
+    protected int getPreferencesRes() {
+        return R.xml.termux_backup_preferences;
+    }
+
+    /** The page performs actions instead of storing preferences, so it sets no property data store. */
+    @Nullable
+    @Override
+    protected PreferenceDataStore getPreferencesDataStore(@NonNull Context context) {
+        return null;
+    }
 
     @Override
-    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        Context context = requireContext();
-
-        // The page is reachable without the entry of the settings screen, like from a search result that was
-        // built before the extension was disabled or from a restored back stack, and the helper scripts stay
-        // installed in $PREFIX/bin after the user disables the extension. The feature is therefore refused
-        // here instead of relying on the hidden entry alone.
-        if (!ExtensionHost.get(context).isRunning(BackupExtension.ID)) {
-            showDisabledNotice(context);
-            return;
-        }
-
-        setPreferencesFromResource(R.xml.termux_backup_preferences, rootKey);
-
-        PreferenceResetUtils.installResetOnLongClick(this);
-
-        SettingsSearchNavigation.applyPendingHighlight(this);
-
-        PreferenceAccentUtils.applyAccent(this);
+    protected void onPreferencesCreated(@Nullable String rootKey) {
+        Context context = getContext();
+        if (context == null) return;
 
         Preference backupPreference = findPreference("backup_now");
         if (backupPreference != null)
@@ -73,18 +73,6 @@ public class BackupPreferencesFragment extends PreferenceFragmentCompat {
                 installCommands(context);
                 return true;
             });
-    }
-
-    /** Replace the page with a notice that explains why it offers nothing, instead of an empty screen. */
-    private void showDisabledNotice(@NonNull Context context) {
-        PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(context);
-        Preference notice = new Preference(context);
-        notice.setTitle(R.string.termux_extensions_page_disabled_title);
-        notice.setSummary(R.string.termux_extensions_page_disabled_summary);
-        notice.setSelectable(false);
-        screen.addPreference(notice);
-        setPreferenceScreen(screen);
-        PreferenceAccentUtils.applyAccent(this);
     }
 
     /** Extract the backup script and run it in a new terminal session. */

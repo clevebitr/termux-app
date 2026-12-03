@@ -44,12 +44,21 @@ public class PreferenceResetSourceTest {
 
     @Test
     public void testEverySettingsPageInstallsTheResetListener() throws IOException {
+        String base = readSource(Paths.get(
+            "src/main/java/com/termux/app/fragments/settings/ExtensionPreferencesFragment.java"));
+        Assert.assertTrue("The base of the extension settings pages must install the reset listener",
+            base.contains("PreferenceResetUtils.installResetOnLongClick(this);"));
+
         for (String[] page : PAGES) {
             Path path = Paths.get(page[1]);
             String source = readSource(path);
-            Assert.assertTrue("The page \"" + page[0] + "\" must call the installer of the reset listener",
-                source.contains("setPreferencesFromResource(") &&
-                    source.contains("PreferenceResetUtils.installResetOnLongClick(this);"));
+            // A page either installs the listener itself or inherits the resource loading and the installer
+            // from the base, which is checked above.
+            boolean inheritsFromBase = source.contains("extends ExtensionPreferencesFragment");
+            Assert.assertTrue("The page \"" + page[0] + "\" must install the reset listener",
+                inheritsFromBase ||
+                    (source.contains("setPreferencesFromResource(") &&
+                        source.contains("PreferenceResetUtils.installResetOnLongClick(this);")));
         }
     }
 

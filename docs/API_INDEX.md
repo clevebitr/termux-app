@@ -96,6 +96,7 @@
 | `PreferenceAccentUtils` | `fragments/settings/PreferenceAccentUtils.java` | 设置页强调色 | 不要另写强调色 |
 | `TermuxPropertyPreferenceDataStore` | `fragments/settings/termux/TermuxPropertyPreferenceDataStore.java` | 偏好项 ↔ `termux.properties` 键；`getInstance(context, recreateActivity)` 返回全应用共享的实例（`recreateActivity` 区分两组属性） | 不要另写属性读写桥，也不要再为每个设置页新建同构子类；只有需要覆写读写方法时才继承 |
 | `SettingsActivity` / `SettingsPreferenceFragment` | `fragments/settings/` | 设置入口与页面容器 | 不要新建设置 Activity |
+| `ExtensionPreferencesFragment` | `fragments/settings/ExtensionPreferencesFragment.java` | 扩展设置页基类：扩展闸门与禁用说明、属性 DataStore、长按复位、搜索高亮、强调色；子类只声明 `getExtensionId`/`getPreferencesRes`，需要时覆写 `getPreferencesDataStore`/`onPreferencesCreated` | 不要再在每个扩展页重写创建流程与禁用提示 |
 
 ---
 

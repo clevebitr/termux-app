@@ -34,6 +34,10 @@ public class ExtensionRegistrySourceTest {
     /** The root of the Java sources, which the tests resolve relative to the module directory. */
     private static final String JAVA_SOURCE_ROOT = "src/main/java/";
 
+    /** The base of the extension settings pages, which installs the gate that the pages used to repeat. */
+    private static final String EXTENSION_PAGE_BASE =
+        "src/main/java/com/termux/app/fragments/settings/ExtensionPreferencesFragment.java";
+
     private static String read(Path path) throws IOException {
         Assert.assertTrue("The file must be readable for this test, looked in \""
             + path.toAbsolutePath() + "\"", Files.exists(path));
@@ -66,13 +70,19 @@ public class ExtensionRegistrySourceTest {
      */
     @Test
     public void testDeclaredSettingsPagesExistAndGateTheirFeature() throws IOException {
+        String base = read(Paths.get(EXTENSION_PAGE_BASE));
+        Assert.assertTrue("The base of the extension settings pages must check whether the extension runs",
+            base.contains("isRunning("));
+
         for (Extension extension : ForkExtensions.installed()) {
             for (ExtensionSettingsPage page : extension.settingsPages()) {
                 Path source = sourceOf(page.fragmentClassName);
                 String text = read(source);
 
+                // A page either checks its own extension or inherits the gate from the base.
                 Assert.assertTrue("The page \"" + page.fragmentClassName + "\" of the extension \""
-                    + extension.id() + "\" must check whether its extension runs", text.contains("isRunning("));
+                        + extension.id() + "\" must check whether its extension runs",
+                    text.contains("isRunning(") || text.contains("extends ExtensionPreferencesFragment"));
             }
         }
     }
