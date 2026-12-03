@@ -115,6 +115,15 @@ public final class TerminalSearchController {
             return false;
         });
 
+        // Escape leaves the search bar, like it leaves the other surfaces that the keyboard navigation drives.
+        mTextInput.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                hide();
+                return true;
+            }
+            return false;
+        });
+
         mActivity.findViewById(R.id.terminal_search_previous_button).setOnClickListener(v -> findNext(false));
         mActivity.findViewById(R.id.terminal_search_next_button).setOnClickListener(v -> findNext(true));
         mActivity.findViewById(R.id.terminal_search_close_button).setOnClickListener(v -> hide());
