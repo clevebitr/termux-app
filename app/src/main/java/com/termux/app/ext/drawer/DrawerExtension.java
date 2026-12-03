@@ -25,14 +25,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 目的 — 把「会话抽屉」作为可启用的扩展提供：左侧抽屉、边缘把手、头部概要与会话列表。
+ * 目的 — 把「会话抽屉」作为扩展实现：左侧抽屉、边缘把手、头部概要与会话列表。
  *
  * <p>行为 — 启用时接管布局预留的抽屉与把手视图，创建 {@link TerminalDrawerController} 并按 `drawer-*`
- * 属性装配；会话列表适配器由扩展创建并绑定，宿主只负责把抽屉打开或关闭。禁用时抽屉不再打开、把手隐藏，
- * 会话仍可从命令面板与终端菜单切换。</p>
+ * 属性装配；会话列表适配器由扩展创建并绑定，宿主只负责把抽屉打开或关闭。本扩展不可被用户禁用，因此
+ * 抽屉与把手在任意时刻都在，不会出现「设置里关了抽屉、界面上却找不到会话入口」的状态。</p>
  *
  * <p>约束 — 适配器读取会话客户端（重命名、切换）与属性，均由扩展通过宿主公开方法获取；扩展不得持有宿主的
- * 会话集合的副本，列表随服务的会话列表变化而刷新。</p>
+ * 会话集合的副本，列表随服务的会话列表变化而刷新。`onDisable` 只在宿主销毁时调用，用于释放适配器与监听。</p>
  */
 public final class DrawerExtension implements Extension {
 
@@ -80,6 +80,17 @@ public final class DrawerExtension implements Extension {
     @Override
     public boolean isEnabledByDefault() {
         return true;
+    }
+
+    /**
+     * 目的 — 抽屉是会话的导航入口，关掉它相当于从界面上拿掉会话列表。
+     *
+     * <p>行为 — 返回 {@code false}，因此设置页的开关置灰并显示「核心功能，不可禁用」，{@code setEnabled}
+     * 也会拒绝关闭；{@code ExtensionGraph} 不读已存的开关值，旧版本里存下的「已禁用」自动失效。</p>
+     */
+    @Override
+    public boolean isUserDisableable() {
+        return false;
     }
 
     @Override
