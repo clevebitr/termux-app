@@ -163,7 +163,8 @@ public final class PreferenceAccentUtils {
         if (view instanceof SwitchCompat) {
             SwitchCompat switchView = (SwitchCompat) view;
             switchView.setThumbTintList(twoStateColorList(accentColor, UNCHECKED_THUMB_COLOR));
-            switchView.setTrackTintList(twoStateColorList(withAlpha(accentColor, 0x80), UNCHECKED_TRACK_COLOR));
+            switchView.setTrackTintList(twoStateColorList(
+                ColorSchemeColors.withAlpha(accentColor, 0x80), UNCHECKED_TRACK_COLOR));
             return;
         }
 
@@ -171,7 +172,8 @@ public final class PreferenceAccentUtils {
             SeekBar seekBar = (SeekBar) view;
             seekBar.setProgressTintList(ColorStateList.valueOf(accentColor));
             seekBar.setThumbTintList(ColorStateList.valueOf(accentColor));
-            seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(withAlpha(accentColor, 0x3D)));
+            seekBar.setProgressBackgroundTintList(
+                ColorStateList.valueOf(ColorSchemeColors.withAlpha(accentColor, 0x3D)));
             return;
         }
 
@@ -192,10 +194,5 @@ public final class PreferenceAccentUtils {
         return new ColorStateList(
             new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
             new int[]{checkedColor, otherColor});
-    }
-
-    /** @return {@code color} with its alpha replaced by {@code alpha}. */
-    private static int withAlpha(int color, int alpha) {
-        return (Math.max(0, Math.min(255, alpha)) << 24) | (color & 0x00FFFFFF);
     }
 }

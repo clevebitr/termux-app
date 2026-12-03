@@ -132,25 +132,15 @@ public final class ColorSchemeColors {
         }
     }
 
-    /** @return The {@code color} with its alpha replaced by {@code alpha}, which ranges from 0 to 1. */
-    public static int withAlpha(int color, float alpha) {
-        int alphaValue = Math.max(0, Math.min(255, Math.round(alpha * 255)));
+    /** @return The {@code color} with its alpha replaced by {@code alpha}, which ranges from 0 to 255. */
+    public static int withAlpha(int color, int alpha) {
+        int alphaValue = Math.max(0, Math.min(255, alpha));
         return (color & 0x00ffffff) | (alphaValue << 24);
     }
 
-    /** @return The {@code color} blended towards {@code otherColor} by {@code ratio}, which ranges from 0 to 1. */
-    public static int blend(int color, int otherColor, float ratio) {
-        float inverseRatio = 1f - ratio;
-        int alpha = Math.round(Color.alpha(color) * inverseRatio + Color.alpha(otherColor) * ratio);
-        int red = Math.round(Color.red(color) * inverseRatio + Color.red(otherColor) * ratio);
-        int green = Math.round(Color.green(color) * inverseRatio + Color.green(otherColor) * ratio);
-        int blue = Math.round(Color.blue(color) * inverseRatio + Color.blue(otherColor) * ratio);
-        return Color.argb(alpha, red, green, blue);
-    }
-
-    /** @return Whether the {@code color} is light, so that dark text should be used on top of it. */
-    public static boolean isLight(int color) {
-        return TerminalColors.getPerceivedBrightnessOfColor(color) > 0.6;
+    /** @return The {@code color} with its alpha replaced by {@code alpha}, which ranges from 0 to 1. */
+    public static int withAlpha(int color, float alpha) {
+        return withAlpha(color, Math.round(alpha * 255));
     }
 
 }

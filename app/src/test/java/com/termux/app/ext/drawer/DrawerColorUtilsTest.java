@@ -11,18 +11,6 @@ import org.junit.Test;
 public class DrawerColorUtilsTest {
 
     @Test
-    public void testWithAlpha() {
-        Assert.assertEquals(0x8000FF00, DrawerColorUtils.withAlpha(0xFF00FF00, 0x80));
-        // A color without an alpha channel, like the value that a color scheme may contain.
-        Assert.assertEquals(0xB300FF00, DrawerColorUtils.withAlpha(0x0000FF00, 0xB3));
-        Assert.assertEquals(0x0000FF00, DrawerColorUtils.withAlpha(0xFF00FF00, 0));
-        Assert.assertEquals(0xFF00FF00, DrawerColorUtils.withAlpha(0xFF00FF00, 0xFF));
-        // Out of range values must not wrap around into a fully transparent or a fully opaque color.
-        Assert.assertEquals(0x0000FF00, DrawerColorUtils.withAlpha(0xFF00FF00, -10));
-        Assert.assertEquals(0xFF00FF00, DrawerColorUtils.withAlpha(0xFF00FF00, 300));
-    }
-
-    @Test
     public void testBlend() {
         int base = 0xFF000000;
         int accent = 0xFFFFFFFF;

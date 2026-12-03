@@ -23,6 +23,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalNotification;
 
@@ -390,8 +391,8 @@ public class NotificationCardView extends FrameLayout {
 
         mTitleView.setTextColor(style.foregroundColor);
         mBodyView.setTextColor(style.foregroundColor);
-        mMetaView.setTextColor(withAlpha(style.foregroundColor, 0.65f));
-        mCloseView.setTextColor(withAlpha(style.foregroundColor, 0.65f));
+        mMetaView.setTextColor(TerminalDialogStyles.withAlpha(style.foregroundColor, 0.65f));
+        mCloseView.setTextColor(TerminalDialogStyles.withAlpha(style.foregroundColor, 0.65f));
 
         mBodyView.setMaxLines(style.bodyMaxLines);
 
@@ -521,12 +522,6 @@ public class NotificationCardView extends FrameLayout {
             textView.setText(text);
             textView.setVisibility(View.VISIBLE);
         }
-    }
-
-    /** @return The {@code color} with the {@code alpha} factor applied to its alpha channel. */
-    private static int withAlpha(int color, float alpha) {
-        int colorAlpha = Math.round(Color.alpha(color) * alpha);
-        return (color & 0x00FFFFFF) | (colorAlpha << 24);
     }
 
     private int dp(float dp) {

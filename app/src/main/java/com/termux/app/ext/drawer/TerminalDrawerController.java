@@ -23,6 +23,7 @@ import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.properties.ForkProperties;
+import com.termux.app.widget.ColorSchemeColors;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.theme.NightMode;
 import com.termux.shared.theme.ThemeUtils;
@@ -155,7 +156,7 @@ public final class TerminalDrawerController {
 
         // The details of a session are drawn in a dimmer color than its title, and the divider below the
         // header in a color that is barely visible, so that neither competes with the text.
-        mSecondaryTextColor = DrawerColorUtils.withAlpha(mForegroundColor, 0xB3);
+        mSecondaryTextColor = ColorSchemeColors.withAlpha(mForegroundColor, 0xB3);
 
         // The row of the session that is shown in the terminal keeps a tint of the accent color, and the
         // ripple of a pressed row is drawn on top of it within a mask. Both the content and the mask are
@@ -178,7 +179,7 @@ public final class TerminalDrawerController {
         rippleMask.setColor(Color.WHITE);
 
         mSessionRowBackground = new RippleDrawable(
-            ColorStateList.valueOf(DrawerColorUtils.withAlpha(mAccentColor, 0x33)),
+            ColorStateList.valueOf(ColorSchemeColors.withAlpha(mAccentColor, 0x33)),
             rowContent, rippleMask);
 
         applyColors();
@@ -199,7 +200,7 @@ public final class TerminalDrawerController {
 
         View divider = mActivity.findViewById(R.id.drawer_header_divider);
         if (divider != null)
-            divider.setBackgroundColor(DrawerColorUtils.withAlpha(mForegroundColor, 0x33));
+            divider.setBackgroundColor(ColorSchemeColors.withAlpha(mForegroundColor, 0x33));
 
         ImageButton settingsButton = mActivity.findViewById(R.id.settings_button);
         if (settingsButton != null) settingsButton.setColorFilter(mForegroundColor);
@@ -232,7 +233,7 @@ public final class TerminalDrawerController {
     /** @return The accent color at the opacity that the `drawer-handle-opacity` property configures. */
     private int accentWithConfiguredOpacity() {
         int alpha = Math.round(255f * mConfig.handleOpacityPercent / 100f);
-        return DrawerColorUtils.withAlpha(mAccentColor, alpha);
+        return ColorSchemeColors.withAlpha(mAccentColor, alpha);
     }
 
     /**

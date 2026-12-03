@@ -6,18 +6,11 @@ import androidx.annotation.NonNull;
  * The helpers that derive the colors of the sessions drawer from the colors of the terminal, so that the
  * drawer looks like the terminal it belongs to instead of having its own hardcoded black and white.
  *
- * The functions are pure, so that the alpha and the blending of the colors can be tested without an
- * activity.
+ * The functions are pure, so that the blending of the colors can be tested without an activity.
  */
 public final class DrawerColorUtils {
 
     private DrawerColorUtils() {
-    }
-
-    /** @return {@code color} with its alpha replaced by {@code alpha}, which must be between 0 and 255. */
-    public static int withAlpha(int color, int alpha) {
-        int clampedAlpha = Math.max(0, Math.min(255, alpha));
-        return (clampedAlpha << 24) | (color & 0x00FFFFFF);
     }
 
     /**

@@ -22,7 +22,6 @@ import androidx.preference.PreferenceViewHolder;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.data.DataUtils;
-import com.termux.shared.view.ViewUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -165,7 +164,8 @@ public abstract class OrderedItemsPreference extends Preference {
         ScrollView scrollView = new ScrollView(context);
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 8));
+        container.setPadding(TerminalDialogStyles.dp(context, 16), TerminalDialogStyles.dp(context, 8),
+            TerminalDialogStyles.dp(context, 16), TerminalDialogStyles.dp(context, 8));
         scrollView.addView(container, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         AlertDialog.Builder builder = new MaterialAlertDialogBuilder(context);
@@ -270,8 +270,10 @@ public abstract class OrderedItemsPreference extends Preference {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(context, ROW_PADDING_HORIZONTAL_DP), dp(context, ROW_PADDING_VERTICAL_DP),
-            dp(context, ROW_PADDING_HORIZONTAL_DP), dp(context, ROW_PADDING_VERTICAL_DP));
+        row.setPadding(TerminalDialogStyles.dp(context, ROW_PADDING_HORIZONTAL_DP),
+            TerminalDialogStyles.dp(context, ROW_PADDING_VERTICAL_DP),
+            TerminalDialogStyles.dp(context, ROW_PADDING_HORIZONTAL_DP),
+            TerminalDialogStyles.dp(context, ROW_PADDING_VERTICAL_DP));
 
         row.setBackground(TerminalDialogStyles.createRowBackground(context,
             TerminalDialogStyles.themeColor(context, com.google.android.material.R.attr.colorPrimary, 0xFF808080)));
@@ -283,7 +285,7 @@ public abstract class OrderedItemsPreference extends Preference {
         if (!item.icon.isEmpty()) {
             TextView icon = createLabel(context, item.icon);
             icon.setGravity(Gravity.CENTER_VERTICAL);
-            icon.setPadding(dp(context, 8), 0, 0, 0);
+            icon.setPadding(TerminalDialogStyles.dp(context, 8), 0, 0, 0);
             row.addView(icon);
         }
 
@@ -295,8 +297,8 @@ public abstract class OrderedItemsPreference extends Preference {
     private TextView createButton(@NonNull Context context, @NonNull String label, @NonNull Runnable onClick) {
         TextView button = createLabel(context, label);
         button.setGravity(Gravity.CENTER);
-        button.setMinWidth(dp(context, BUTTON_MIN_SIZE_DP));
-        button.setMinHeight(dp(context, BUTTON_MIN_SIZE_DP));
+        button.setMinWidth(TerminalDialogStyles.dp(context, BUTTON_MIN_SIZE_DP));
+        button.setMinHeight(TerminalDialogStyles.dp(context, BUTTON_MIN_SIZE_DP));
         button.setOnClickListener(v -> onClick.run());
         return button;
     }
@@ -322,8 +324,9 @@ public abstract class OrderedItemsPreference extends Preference {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(TerminalDialogStyles.themeColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF808080));
-        title.setPadding(dp(context, ROW_PADDING_HORIZONTAL_DP), dp(context, 12),
-            dp(context, ROW_PADDING_HORIZONTAL_DP), dp(context, 4));
+        title.setPadding(TerminalDialogStyles.dp(context, ROW_PADDING_HORIZONTAL_DP),
+            TerminalDialogStyles.dp(context, 12), TerminalDialogStyles.dp(context, ROW_PADDING_HORIZONTAL_DP),
+            TerminalDialogStyles.dp(context, 4));
         container.addView(title);
     }
 
@@ -363,7 +366,4 @@ public abstract class OrderedItemsPreference extends Preference {
         return ids;
     }
 
-    private static int dp(@NonNull Context context, float dp) {
-        return Math.round(ViewUtils.dpToPx(context, dp));
-    }
 }
