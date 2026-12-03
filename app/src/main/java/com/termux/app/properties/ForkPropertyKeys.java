@@ -23,6 +23,13 @@ public final class ForkPropertyKeys {
     public static final String COMMAND_SHORTCUTS = "command-shortcuts";
 
     /**
+     * The keys of the leader-triggered navigation and of the vim navigation inside lists, as `id=sequence`
+     * entries separated by commas, like `command-palette=p,new-session=g t`. An entry with an empty sequence,
+     * like `search=`, removes that binding. See {@code NavigationKeymap}.
+     */
+    public static final String KEYBOARD_NAVIGATION_KEYS = "keyboard-navigation-keys";
+
+    /**
      * Whether every hardware key event that the activity, the terminal view and the input connection see is
      * logged at info level, so that a keyboard that does not deliver the expected events can be diagnosed from
      * the log. The keys are only logged while this is `true`.
