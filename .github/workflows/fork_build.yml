@@ -106,7 +106,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.TERMUX_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          APK_VERSION_TAG="fork-$(date -u +%Y%m%d-%H%M)-${MODE}"
+
+          # The version name has to say which commit the build is from, since a fork build and an
+          # official build of the same upstream version are otherwise indistinguishable in the about
+          # dialog, in a crash report and in `termux-info`. The commit hash is the build metadata of
+          # the semantic version, so it does not change the precedence of the version.
+          BASE_VERSION="$(grep -m1 -E '^[[:space:]]+versionName "' app/build.gradle \
+            | sed -E 's/.*"([^"]+)".*/\1/')"
+          test -n "$BASE_VERSION"
+          export TERMUX_APP_VERSION_NAME="${BASE_VERSION}+${GITHUB_SHA:0:7}"
+
+          APK_VERSION_TAG="fork-${GITHUB_SHA:0:7}-$(date -u +%Y%m%d-%H%M)-${MODE}"
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG"
 
           if [ "$MODE" = "ownkey" ]; then
