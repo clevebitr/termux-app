@@ -47,7 +47,7 @@
 | `KeyboardUtils.isHardKeyboardConnected` / `isSoftKeyboardVisible` | `termux-shared`（只读，可直接调用） | 硬件键盘是否连接、软键盘是否可见 | 不要另写 `Configuration.keyboard` 判断或 insets 读取；软键盘可见性需 API 23+ |
 | `ShellCommandHost` | `commands/ShellCommandHost.java` | 窗口级动作唯一入口：面板、抽屉按钮、会话新建共用 | 不要在抽屉按钮里另写 `Intent`/`addNewSession` |
 | `ShellCommandShortcut` | `commands/ShellCommandShortcut.java` | 把 `Ctrl+Alt+F` 这类显示文本解析为修饰键 + 主键，`matches`/`normalize`；字符匹配失败时回退到物理键码 | 不要另写快捷键解析；标签必须指向真实存在的处理 |
-| `ShellCommandPalette` | `commands/ShellCommandPalette.java` | 跟随终端配色方案的命令面板（自绘视图，无 XML 布局）；过滤为纯函数；面板内可用快捷键触发 | 不要再写一个「命令列表对话框」；面板配色必须取自当前会话的配色方案 |
+| `ShellCommandPalette` | `commands/ShellCommandPalette.java` | 跟随终端配色方案的命令面板（自绘视图，无 XML 布局）；过滤与选中项移动为纯函数（`filter`/`clampSelection`/`moveSelection`/`firstEnabledPosition`）；过滤框常驻焦点、`↑↓` 选项目、`Tab` 切焦点、`Enter` 执行选中项；面板内可用快捷键触发 | 不要再写一个「命令列表对话框」，也不要另算选中项越界；面板配色必须取自当前会话的配色方案，选中态用 `createSelectableRowBackground` |
 | `TerminalMenuAction` | `ext/menu/TerminalMenuAction.java` | 终端菜单动作枚举与默认列表（只读模块定义默认值） | 不要修改既有 id，只允许新增 |
 | `TerminalMenuItems` | `ext/menu/TerminalMenuItems.java` | 动作可见性/可用性的纯函数 + `State` 快照 | 不要在 UI 代码里判断「没有选中文本就隐藏」 |
 | `TerminalMenuConfig` | `ext/menu/TerminalMenuConfig.java` | `terminal-menu-items`/`selection-toolbar-items` 解析；`defaults()` 供扩展禁用时回退 | 不要另解析这两个属性；外观属性已废弃，不要再加参考 |
@@ -70,6 +70,9 @@
 | `TerminalSplitScreenController` | `ext/split/TerminalSplitScreenController.java` | 分屏状态与两窗格布局 | 不要在 Activity 里直接算分屏布局参数 |
 | `TerminalViewClient` 输入法钩子 | `terminal-view/TerminalViewClient.java`（只读模块，需求方已豁免） | `getInputType`/`getImeOptions` 默认返回入参，`TerminalView` 用它覆盖 `EditorInfo` | 不要在 `app/` 里另做 EditorInfo 注入；默认实现必须保持透传 |
 | `TermuxTerminalFrame` | `terminal/TermuxTerminalFrame.java` | 包装 `TerminalView`；按 `SecondaryButtonBehaviour`（`mouse-right-click` 属性）决定右键转发还是打开面板 | 不要去改只读模块的 `TerminalView`；行为由 `TermuxActivity.applySecondaryButtonBehaviour()` 注入 |
+| `ExtraKeysPanelIndicatorView` | `terminal/io/ExtraKeysPanelIndicatorView.java` | 虚拟按键面板的圆点指示：`setPanels(panelCount, selected)`、`setColors(textColor, activeTextColor)` | 不要另写一份页码/圆点绘制；颜色必须由 `TermuxActivity.setExtraKeysViewColors` 传入 |
+| `TermuxTerminalExtraKeys.getExtraKeysPanelRowCount` | `terminal/io/TermuxTerminalExtraKeys.java` | 单个面板的行数，供工具栏高度跟随当前面板 | 不要用 `getExtraKeysPanels().get(i).getMatrix().length` 在别处重算 |
+| `TermuxActivity.setTerminalToolbarHeightForPage` / `onTerminalToolbarPageSelected` | `TermuxActivity.java` | 按当前页的面板行数设置工具栏高度、更新面板指示；`extra-keys-panels-fit-rows` 为 `false` 时回退最大行数 | 不要在页面切换处直接改 `ViewPager` 高度或另算圆点可见性 |
 | `TermuxSessionsListViewController` | `ext/drawer/TermuxSessionsListViewController.java` | 抽屉会话列表适配器（依赖 `TerminalDrawerController`） | 不要另写会话列表行布局逻辑 |
 | `TermuxTerminalViewClient` | `terminal/TermuxTerminalViewClient.java` | 终端视图事件（按键、软键盘、颜色、属性重载）与 `resolveInputType()` 输入类型判定 | 不要另写「切换软键盘」实现，用 `onToggleSoftKeyboardRequest()`；不要另拼 `InputType` 常量 |
 | `TerminalPaneHost` / `TwoPaneTerminalLayout` | `terminal/layout/` | 窗格宿主抽象：窗格数量、每个窗格的视图与客户端、活动窗格、按会话查窗格 | 不要直接持有 `TerminalView[]` 与活动索引；会话 attach/detach 与视图创建仍由活动负责 |
@@ -164,6 +167,9 @@
 | 显示终端动作列表 | `TermuxActivity.showCommandPalette()` | 右键、菜单键、多选「更多」、快捷键、`F12` 全部走它；旧 `TerminalMenuDialog` 已删除 |
 | 按键转成可比较的记号 | `keyboard/NavigationKeys.tokenOf` / `normalizeToken` | 前导键与列表键位共用；字母区分大小写 |
 | 显示键盘键位提示 | `KeyboardNavigationController` + `KeyboardHintView` | 不要在命令面板或对话框里再写一份提示 |
+| 可被键盘选中的行 | `TerminalDialogStyles.createSelectableRowBackground` + 行视图 `setSelected` | 不要依赖 `ListView` 选择器：面板把选择器设为透明，触摸模式下键盘选中不会绘制 |
+| 对话框按钮的焦点态 | `TerminalDialogStyles.createFocusableButtonBackground` | 不要给每个对话框自行写 `StateListDrawable` |
+| 显示当前虚拟按键面板 | `ExtraKeysPanelIndicatorView` + `TermuxActivity.updateExtraKeysPanelIndicator()` | 不要在 XML 里另加页码控件或自行读 `extra-keys-*` 属性 |
 | 列表内 vim 键位 | `NavigationKeymap.Matcher` | 会话抽屉、命令面板、最近通知、设置页共用，不要各写一套 `g g` 超时 |
 | 切换软键盘 | `ShellCommandHost.toggleSoftKeyboard()` → `onToggleSoftKeyboardRequest()` | 直接调 Activity 的私有同名方法会递归 |
 | 实现音量键动作 | `ext.volumekeys.VolumeKeyActions.perform(...)` | 不要在 `TermuxTerminalViewClient` 里再写 `switch (action)` |
@@ -184,8 +190,8 @@
 
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
-| `TerminalDialogStyles` | `widget/TerminalDialogStyles.java` | 形状令牌（`DIALOG_CORNER_DP`/`ROW_CORNER_DP`）、dp 换算、主题色读取（`themeColor`）、对话框背景与行按下态 | 不要在别处写 `GradientDrawable` 圆角或 `obtainStyledAttributes` |
-| `TerminalDialogBuilder` | `widget/TerminalDialogBuilder.java` | 终端内对话框的窗口、标题、自动滚动正文（`setScrollable(false)` 供自带列表的调用方关闭）、按钮栏与尺寸限制（`Style` 描述配色与半径） | 不要新写 `Dialog` + `setLayout` + 透明窗口背景的组合 |
+| `TerminalDialogStyles` | `widget/TerminalDialogStyles.java` | 形状令牌（`DIALOG_CORNER_DP`/`ROW_CORNER_DP`）、dp 换算、主题色读取（`themeColor`）、对话框背景、行按下态、键盘选中态（`createSelectableRowBackground`）与按钮焦点态（`createFocusableButtonBackground`） | 不要在别处写 `GradientDrawable` 圆角或 `obtainStyledAttributes`，也不要自己拼 `state_selected`/`state_focused` 的状态表 |
+| `TerminalDialogBuilder` | `widget/TerminalDialogBuilder.java` | 终端内对话框的窗口、标题、自动滚动正文（`setScrollable(false)` 供自带列表的调用方关闭）、按钮栏（按钮可聚焦、`Enter` 执行、`Esc` 关闭）与尺寸限制（`Style` 描述配色与半径） | 不要新写 `Dialog` + `setLayout` + 透明窗口背景的组合，也不要另外给对话框按钮加焦点态 |
 | `TerminalTextInputDialog` | `widget/TerminalTextInputDialog.java` | 跟随终端配色的单行文本输入（重命名/新建命名会话） | 不要回到只读模块的 `TextInputDialogUtils` |
 | `ThemeOverlay.Termux.Dialog` / `TermuxAlertDialogStyle` | `res/values/themes.xml` | 平台与 Material 3 对话框的圆角与按钮样式 | 不要再设 `shapeAppearanceOverlay` 试图改对话框圆角（对话框读 `alertDialogStyle` 的 `shapeAppearance`） |
 | `TermuxActivityRootView.WindowInsetsListener` | `terminal/TermuxActivityRootView.java` | 记录状态栏高度，其余 inset 交给根布局的 `fitsSystemWindows` | 不要在 inset 监听器里 `setPadding`：每次调用都会 `requestLayout`，键盘弹起时会与底部 margin 校正互相触发而闪烁；刘海模式见 `TermuxActivity.setDisplayCutoutMode()` |
