@@ -1,8 +1,6 @@
 package com.termux.app.keyboard;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
@@ -55,13 +53,13 @@ public final class NavigationCommandCatalog {
             activity.isSessionsDrawerAvailable(), activity::openSessionsDrawer);
 
         add(commands, NavigationKeymap.ID_NEW_SESSION, R.string.action_new_session,
-            host != null && service != null, () -> run(host, ShellCommandHost::addNewSession));
+            host != null && service != null, () -> { if (host != null) host.addNewSession(); });
         add(commands, NavigationKeymap.ID_NEW_NAMED_SESSION, R.string.command_new_named_session,
-            host != null && service != null, () -> run(host, ShellCommandHost::addNamedSession));
+            host != null && service != null, () -> { if (host != null) host.addNamedSession(); });
         add(commands, NavigationKeymap.ID_PREVIOUS_SESSION, R.string.command_previous_session,
-            canSwitchSession, () -> run(host, ShellCommandHost::switchToPreviousSession));
+            canSwitchSession, () -> { if (host != null) host.switchToPreviousSession(); });
         add(commands, NavigationKeymap.ID_NEXT_SESSION, R.string.command_next_session,
-            canSwitchSession, () -> run(host, ShellCommandHost::switchToNextSession));
+            canSwitchSession, () -> { if (host != null) host.switchToNextSession(); });
         add(commands, NavigationKeymap.ID_CLOSE_SESSION, R.string.keyboard_navigation_close_session,
             hasSession, activity::killSession);
         add(commands, NavigationKeymap.ID_RENAME_SESSION, R.string.keyboard_navigation_rename_session,
@@ -88,11 +86,6 @@ public final class NavigationCommandCatalog {
             splitEnabled, () -> activity.setActiveTerminalPane(1));
 
         return commands;
-    }
-
-    /** Run {@code action} on {@code host}, which is only called for the commands that checked it exists. */
-    private static void run(@Nullable ShellCommandHost host, @NonNull Runnable action) {
-        if (host != null) action.run();
     }
 
     private static void add(@NonNull List<NavigationCommand> commands, @NonNull String id,
