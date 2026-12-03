@@ -760,6 +760,17 @@
     <string name="termux_command_shortcuts_header">命令快捷键</string>
     <string name="termux_command_shortcuts_title">命令面板快捷键</string>
     <string name="termux_command_shortcuts_summary">形如 search=Ctrl+Alt+F,palette=Ctrl+Shift+P；留空则取消该命令的快捷键。</string>
+    <string name="keyboard_navigation_group_sessions">会话</string>
+    <string name="keyboard_navigation_group_panes">窗格</string>
+    <string name="keyboard_navigation_group_more">更多</string>
+    <string name="keyboard_navigation_close_session">关闭会话</string>
+    <string name="keyboard_navigation_rename_session">重命名会话</string>
+    <string name="keyboard_navigation_pane_left">左侧窗格</string>
+    <string name="keyboard_navigation_pane_right">右侧窗格</string>
+    <string name="keyboard_navigation_pane_up">上方窗格</string>
+    <string name="keyboard_navigation_pane_down">下方窗格</string>
+    <string name="keyboard_navigation_swap_panes">交换窗格</string>
+    <string name="keyboard_navigation_hint_back">返回</string>
     <string name="termux_mouse_right_click_title">鼠标右键</string>
     <string name="termux_mouse_right_click_summary">自动：程序未开启鼠标跟踪时打开命令面板。</string>
     <string name="termux_terminal_menu_preferences_title">命令面板</string>

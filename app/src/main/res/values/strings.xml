@@ -822,6 +822,17 @@
     <string name="termux_command_shortcuts_header">Command shortcuts</string>
     <string name="termux_command_shortcuts_title">Palette command shortcuts</string>
     <string name="termux_command_shortcuts_summary">Entries like search=Ctrl+Alt+F,palette=Ctrl+Shift+P; an empty shortcut removes it.</string>
+    <string name="keyboard_navigation_group_sessions">Sessions</string>
+    <string name="keyboard_navigation_group_panes">Panes</string>
+    <string name="keyboard_navigation_group_more">More</string>
+    <string name="keyboard_navigation_close_session">Close session</string>
+    <string name="keyboard_navigation_rename_session">Rename session</string>
+    <string name="keyboard_navigation_pane_left">Left pane</string>
+    <string name="keyboard_navigation_pane_right">Right pane</string>
+    <string name="keyboard_navigation_pane_up">Upper pane</string>
+    <string name="keyboard_navigation_pane_down">Lower pane</string>
+    <string name="keyboard_navigation_swap_panes">Swap panes</string>
+    <string name="keyboard_navigation_hint_back">Back</string>
     <string name="termux_mouse_right_click_title">Right click of a mouse</string>
     <string name="termux_mouse_right_click_summary">Automatic opens the palette when the program does not track the mouse.</string>
     <string name="termux_terminal_menu_preferences_title">Command palette</string>

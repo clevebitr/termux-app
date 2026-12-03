@@ -2343,6 +2343,15 @@ public final class TermuxActivity extends AppCompatActivity
         return mTermuxTerminalSessionActivityClient;
     }
 
+    /**
+     * @return The host of the window level actions, which the command palette, the drawer buttons and the
+     *         keyboard navigation share, or {@code null} before the activity is created.
+     */
+    @Nullable
+    public ShellCommandHost getShellCommandHost() {
+        return mShellCommandHost;
+    }
+
     @Nullable
     public TerminalSession getCurrentSession() {
         if (mTerminalView != null)
