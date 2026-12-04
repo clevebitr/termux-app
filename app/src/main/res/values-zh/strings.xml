@@ -528,6 +528,13 @@
                     因此关闭应用后历史不会丢失，同时打开的多个会话之间也能共享命令。仅对以 bash 启动的会话生效；
                     修改后需新开会话，并重启正在运行的会话。（默认）</string>
 
+                <!-- Mouse Adaptive Input -->
+                <string name="termux_terminal_view_mouse_adaptive_input_title">按指针设备自适应</string>
+                <string name="termux_terminal_view_mouse_adaptive_input_off">手指拖拽与悬停是否上报只由各自属性决定，
+                    与是否连接指针设备无关。（默认）</string>
+                <string name="termux_terminal_view_mouse_adaptive_input_on">仅在连接鼠标、触控板等指针设备时，
+                    才把手指拖拽当作鼠标拖拽上报，并上报无按键的鼠标移动；未连接指针设备时手指拖拽恢复为滚动。</string>
+
                 <!-- Keep Scroll Position on Output -->
                 <string name="termux_terminal_view_keep_scroll_position_title">输出时保持滚动位置</string>
                 <string name="termux_terminal_view_keep_scroll_position_on">视图滚动到历史记录后，新输出不会把视图拉回底部，

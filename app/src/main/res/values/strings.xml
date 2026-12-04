@@ -585,6 +585,14 @@
                     sessions that are open at the same time share it. It is applied to the bash sessions
                     when they are started, so open a new session and restart the running ones. (Default)</string>
 
+                <!-- Mouse Adaptive Input -->
+                <string name="termux_terminal_view_mouse_adaptive_input_title">Adapt to Pointer Devices</string>
+                <string name="termux_terminal_view_mouse_adaptive_input_off">The touch drag and hover
+                    properties keep their own values, whether a pointer is connected or not. (Default)</string>
+                <string name="termux_terminal_view_mouse_adaptive_input_on">Touch drags are reported as mouse
+                    drags, and mouse movement without a pressed button is reported, only while a mouse, a
+                    trackpad or another pointer is connected. Without a pointer a touch drag scrolls.</string>
+
                 <!-- Keep Scroll Position on Output -->
                 <string name="termux_terminal_view_keep_scroll_position_title">Keep Scroll Position while Output Arrives</string>
                 <string name="termux_terminal_view_keep_scroll_position_on">When the view is scrolled back

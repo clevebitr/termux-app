@@ -24,7 +24,7 @@
 | 4 | 音量键自定义动作 | `volume-up-action`、`volume-down-action` 及长按与序列属性 | 上游行为 |
 | 5 | 全应用跟随配色方案、外观与按键行为设置页 | `night-mode`、`fullscreen`、`extra-keys-style`、`back-key`、`mouse-tap-shows-keyboard` 等 | 夜间模式跟随系统 |
 | 6 | 会话抽屉外观、概要、把手与开合方式 | `drawer-open-mode`、`drawer-handle-*` | 把手与边缘滑动并存 |
-| 7 | 左右滑动切换会话、切换动画、手指拖拽上报、鼠标交互 | `switch-session-on-swipe`、`session-switch-animation`、`touch-drag-sends-mouse-drag`、`mouse-hover-sends-mouse-motion`、`mouse-right-click` | 滑切与动画开启，其余关闭 |
+| 7 | 左右滑动切换会话、切换动画、手指拖拽上报、鼠标交互 | `switch-session-on-swipe`、`session-switch-animation`、`touch-drag-sends-mouse-drag`、`mouse-hover-sends-mouse-motion`、`mouse-adaptive-input`、`mouse-right-click` | 滑切与动画开启；指针自适应关闭 |
 | 8 | 分屏 | 长按菜单与 `SPLIT_*` 键 | 默认不启用 |
 | 9 | 终端内搜索 | 无 | 按需打开 |
 | 10 | 命令面板、终端菜单、选择工具栏、命令快捷键 | `terminal-menu-items`、`selection-toolbar-items`、`command-shortcuts` | 13 项动作；复制、粘贴、更多；六条快捷键 |
@@ -388,6 +388,22 @@ mouse-right-click=auto     # auto（默认）/ forward / palette
 
 程序请求 `DECSET 1004` 后，应用获得或失去焦点时向终端发送 `CSI I` 或 `CSI O`；切换会话与程序开启该模式
 时同步当前焦点状态。该行为由程序请求触发，无对应属性。
+
+### 7.8 鼠标特性跟随指针设备（`mouse-adaptive-input`）
+
+```properties
+mouse-adaptive-input=true
+```
+
+开启后，§7.3 的「手指拖拽上报为鼠标拖拽」与 §7.5 的「鼠标悬停上报」只在接有指针设备时生效；指针设备指
+`SOURCE_MOUSE`、相对指针（`SOURCE_MOUSE_RELATIVE`，蓝牙与 USB 接收器常见）与触控板（`SOURCE_TOUCHPAD`），
+手写笔不算。未连接指针设备时两项行为一律关闭，手指拖拽恢复为滚轮滚动。
+
+两项原属性仍然是各自的开关：本属性只做「缩小」而不做「打开」，因此悬停仍需把 `mouse-hover-sends-mouse-motion`
+设为 `true` 才会在本属性开启时生效。插拔鼠标不需要重载配置，设备增减由输入设备监听触发重算，下一次手势或
+悬停事件即用新值。
+
+该属性默关闭（保持两项属性原有语义）；设置 → 终端视图 → 「按指针设备自适应」提供同一个开关。
 
 ---
 

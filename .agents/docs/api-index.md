@@ -70,6 +70,9 @@
 | `TerminalSplitScreenController` | `ext/split/TerminalSplitScreenController.java` | 分屏状态与两窗格布局 | 不要在 Activity 里直接算分屏布局参数 |
 | `TerminalViewClient` 输入法钩子 | `terminal-view/TerminalViewClient.java`（只读模块，需求方已豁免） | `getInputType`/`getImeOptions` 默认返回入参，`TerminalView` 用它覆盖 `EditorInfo` | 不要在 `app/` 里另做 EditorInfo 注入；默认实现必须保持透传 |
 | `TermuxTerminalFrame` | `terminal/TermuxTerminalFrame.java` | 包装 `TerminalView`；按 `SecondaryButtonBehaviour`（`mouse-right-click` 属性）决定右键转发还是打开面板 | 不要去改只读模块的 `TerminalView`；行为由 `TermuxActivity.applySecondaryButtonBehaviour()` 注入 |
+| `PointerDevices` | `terminal/PointerDevices.java` | 指针设备判定：`isPointerSources(int)`（纯函数，含 `SOURCE_MOUSE`/`SOURCE_MOUSE_RELATIVE`/`SOURCE_TOUCHPAD`）、`isPointerDeviceConnected(InputManager)` | 不要另写 `InputDevice` 遍历或源类型判断；手写笔不算指针 |
+| `TermuxActivity.isPointerDeviceConnected` | `TermuxActivity.java` | 指针设备连接状态，由既有 `InputDeviceListener` 在设备增减时更新 | 不要在事件回调里重新枚举设备（每次手势/悬停都会调） |
+| `TermuxTerminalViewClient.isPointerDependentBehaviourEnabled` | `terminal/TermuxTerminalViewClient.java` | `mouse-adaptive-input` 的统一闸门：属性值与「有指针设备」取交；开关在 `onReloadProperties` 缓存 | 不要在 `shouldTouchDragSendMouseDrag`/`shouldSendMouseHoverMotion` 里各自再读属性 |
 | `ExtraKeysPanelIndicatorView` | `terminal/io/ExtraKeysPanelIndicatorView.java` | 虚拟按键面板的圆点指示：`setPanels(panelCount, selected)`、`setColors(textColor, activeTextColor)`、`flash()`（淡入后 1.2 秒淡出）、`hideNow()` | 不要另写一份页码/圆点绘制或淡出计时；颜色必须由 `TermuxActivity.setExtraKeysViewColors` 传入 |
 | `TermuxTerminalExtraKeys.getExtraKeysPanelRowCount` | `terminal/io/TermuxTerminalExtraKeys.java` | 单个面板的行数，供工具栏高度跟随当前面板 | 不要用 `getExtraKeysPanels().get(i).getMatrix().length` 在别处重算 |
 | `TermuxActivity.setTerminalToolbarHeightForPage` / `onTerminalToolbarPageSelected` | `TermuxActivity.java` | 按当前页的面板行数设置工具栏高度、更新面板指示；`extra-keys-panels-fit-rows` 为 `false` 时回退最大行数 | 不要在页面切换处直接改 `ViewPager` 高度或另算圆点可见性 |
@@ -171,6 +174,7 @@
 | 可被键盘选中的行 | `TerminalDialogStyles.createSelectableRowBackground` + 行视图 `setSelected` | 不要依赖 `ListView` 选择器：面板把选择器设为透明，触摸模式下键盘选中不会绘制 |
 | 对话框按钮的焦点态 | `TerminalDialogStyles.createFocusableButtonBackground` | 不要给每个对话框自行写 `StateListDrawable` |
 | 显示当前虚拟按键面板 | `ExtraKeysPanelIndicatorView` + `TermuxActivity.updateExtraKeysPanelIndicator()` | 不要在 XML 里另加页码控件或自行读 `extra-keys-*` 属性 |
+| 判断是否连接了鼠标 | `PointerDevices.isPointerSources` / `TermuxActivity.isPointerDeviceConnected()` | 不要在别处枚举 `InputManager` 的设备，也不要按 `Configuration` 或 `InputDevice.getKeyboardType()` 猜 |
 | 列表内 vim 键位 | `NavigationKeymap.Matcher` | 会话抽屉、命令面板、最近通知、设置页共用，不要各写一套 `g g` 超时 |
 | 切换软键盘 | `ShellCommandHost.toggleSoftKeyboard()` → `onToggleSoftKeyboardRequest()` | 直接调 Activity 的私有同名方法会递归 |
 | 实现音量键动作 | `ext.volumekeys.VolumeKeyActions.perform(...)` | 不要在 `TermuxTerminalViewClient` 里再写 `switch (action)` |

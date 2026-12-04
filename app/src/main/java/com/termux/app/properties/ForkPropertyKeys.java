@@ -38,6 +38,19 @@ public final class ForkPropertyKeys {
     public static final String KEYBOARD_NAVIGATION_KEYS = "keyboard-navigation-keys";
 
     /**
+     * Whether the behaviours that only make sense with a mouse follow the presence of a pointing device, as the
+     * `mouse-adaptive-input` property, default `false`:
+     *
+     * - `touch-drag-sends-mouse-drag` and `mouse-hover-sends-mouse-motion` only take effect while a mouse, a relative
+     *   pointer (`SOURCE_MOUSE_RELATIVE`) or a touchpad (`SOURCE_TOUCHPAD`) is connected.
+     *
+     * Both properties keep their own values, so this property only narrows them. Unplugging the device does not need a
+     * reload: the check is made per event through {@code TermuxActivity.isPointerDeviceConnected()}. See
+     * {@code PointerDevices}.
+     */
+    public static final String MOUSE_ADAPTIVE_INPUT = "mouse-adaptive-input";
+
+    /**
      * The thickness of the bar of the sessions drawer handle in dp, which the settings page shows as
      * `drawer-handle-width`. The other `drawer-handle-*` keys are part of the shared library constants; this
      * one is read from the file directly because the shared library has no constant for it yet.

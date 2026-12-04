@@ -54,6 +54,7 @@ import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.properties.ForkProperties;
 import com.termux.app.properties.ForkPropertyKeys;
 import com.termux.app.terminal.KeyboardCompatLog;
+import com.termux.app.terminal.PointerDevices;
 import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalFrame;
@@ -276,6 +277,13 @@ public final class TermuxActivity extends AppCompatActivity
      * when it creates them.
      */
     private boolean mHardwareKeyboardAttached;
+
+    /**
+     * Whether a mouse, a relative pointer or a touchpad is connected as of the last input device change. Read by
+     * {@link TermuxTerminalViewClient} when the `mouse-adaptive-input` property is enabled, so that the pointer
+     * dependent behaviours only take effect while a pointer is present.
+     */
+    private boolean mPointerDeviceConnected;
 
     /**
      * Whether the soft keyboard is visible as of the last layout pass, which decides whether the terminal is
@@ -1599,6 +1607,7 @@ public final class TermuxActivity extends AppCompatActivity
      */
     private void registerHardwareKeyboardWatcher() {
         mHardwareKeyboardAttached = KeyboardUtils.isHardKeyboardConnected(this);
+        updatePointerDeviceState();
 
         InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
         if (inputManager == null) return;
@@ -1607,16 +1616,19 @@ public final class TermuxActivity extends AppCompatActivity
             @Override
             public void onInputDeviceAdded(int deviceId) {
                 updateHardwareKeyboardState();
+                updatePointerDeviceState();
             }
 
             @Override
             public void onInputDeviceRemoved(int deviceId) {
                 updateHardwareKeyboardState();
+                updatePointerDeviceState();
             }
 
             @Override
             public void onInputDeviceChanged(int deviceId) {
                 updateHardwareKeyboardState();
+                updatePointerDeviceState();
             }
         };
         inputManager.registerInputDeviceListener(mInputDeviceListener, null);
@@ -1646,6 +1658,25 @@ public final class TermuxActivity extends AppCompatActivity
         }
 
         updateImePassthroughState();
+    }
+
+    /**
+     * 目的 — 让与指针设备相关的行为（`mouse-adaptive-input`）能知道自己此刻该不该生效。
+     *
+     * <p>行为 — 在注册输入设备监听时以及每次设备增减时重算，判断逻辑见 {@link PointerDevices}；不缓存到属性
+     * 里，也不改变终端视图的任何状态，因此拔掉鼠标后下一次手势/悬停事件就会用新值。</p>
+     */
+    private void updatePointerDeviceState() {
+        mPointerDeviceConnected = PointerDevices.isPointerDeviceConnected(
+            PointerDevices.getInputManager(this));
+    }
+
+    /**
+     * @return Whether a mouse, a relative pointer or a touchpad is connected as of the last input device change.
+     *         Only meaningful while the `mouse-adaptive-input` property is enabled.
+     */
+    public boolean isPointerDeviceConnected() {
+        return mPointerDeviceConnected;
     }
 
     /**
