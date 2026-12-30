@@ -1832,7 +1832,6 @@ public final class TermuxActivity extends AppCompatActivity
                 new TermuxTerminalViewClient(this, terminalView, mTermuxTerminalSessionActivityClient);
             mPanes.setViewClient(i, viewClient);
             terminalView.setTerminalViewClient(viewClient);
-            registerForContextMenu(terminalView);
 
             // Make the pane of the tapped view the active pane before the view handles the touch, so
             // that all the gesture callbacks, the keyboard and the menus act on that pane.
