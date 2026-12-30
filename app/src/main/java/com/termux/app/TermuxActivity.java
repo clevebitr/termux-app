@@ -1755,39 +1755,41 @@ public final class TermuxActivity extends AppCompatActivity
 
         if (event.getAction() != KeyEvent.ACTION_DOWN || mShellCommandHost == null) return false;
 
-        if (mCommandShortcuts.matches(CommandShortcuts.ID_PALETTE, event)) {
+        // One lookup of the pre-parsed shortcuts replaces checking every command and menu action in turn.
+        String commandId = mCommandShortcuts.commandIdFor(event);
+        if (commandId == null) return false;
+
+        // The palette id is also the id of its menu action, so it has to be handled before the action lookup.
+        if (CommandShortcuts.ID_PALETTE.equals(commandId)) {
             showCommandPalette();
             return true;
         }
-        if (mCommandShortcuts.matches(ShellCommandCatalog.ID_TOGGLE_KEYBOARD, event)) {
+        if (ShellCommandCatalog.ID_TOGGLE_KEYBOARD.equals(commandId)) {
             mShellCommandHost.toggleSoftKeyboard();
             return true;
         }
-        if (mCommandShortcuts.matches(ShellCommandCatalog.ID_NEW_SESSION, event)) {
+        if (ShellCommandCatalog.ID_NEW_SESSION.equals(commandId)) {
             mShellCommandHost.addNewSession();
             return true;
         }
-        if (mCommandShortcuts.matches(ShellCommandCatalog.ID_NEW_NAMED_SESSION, event)) {
+        if (ShellCommandCatalog.ID_NEW_NAMED_SESSION.equals(commandId)) {
             mShellCommandHost.addNamedSession();
             return true;
         }
-        if (mCommandShortcuts.matches(ShellCommandCatalog.ID_PREVIOUS_SESSION, event)) {
+        if (ShellCommandCatalog.ID_PREVIOUS_SESSION.equals(commandId)) {
             mShellCommandHost.switchToPreviousSession();
             return true;
         }
-        if (mCommandShortcuts.matches(ShellCommandCatalog.ID_NEXT_SESSION, event)) {
+        if (ShellCommandCatalog.ID_NEXT_SESSION.equals(commandId)) {
             mShellCommandHost.switchToNextSession();
             return true;
         }
 
-        for (TerminalMenuAction action : TerminalMenuAction.values()) {
-            if (!mCommandShortcuts.matches(action.getId(), event)) continue;
-            if (mKeyboardCompatLog) KeyboardCompatLog.log("activity", "matched action " + action.getId());
-            runTerminalMenuAction(action);
-            return true;
-        }
-
-        return false;
+        TerminalMenuAction action = TerminalMenuAction.valueOfId(commandId);
+        if (action == null) return false;
+        if (mKeyboardCompatLog) KeyboardCompatLog.log("activity", "matched action " + action.getId());
+        runTerminalMenuAction(action);
+        return true;
     }
 
     /**

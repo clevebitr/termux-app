@@ -27,6 +27,87 @@ public final class ShellCommandShortcut {
     }
 
     /**
+     * 目的 — 保存一次解析的结果，使按键热路径不必为每个事件重新拆分快捷键文本。
+     *
+     * <p>行为 — 修饰键按位保存；字符快捷键同时保存小写字符与对应的物理键码回退，命名键保存键码。</p>
+     *
+     * <p>约束 — 只由 {@link ShellCommandShortcut#parse(String)} 创建，匹配规则必须与原有文本解析保持一致。</p>
+     */
+    static final class Parsed {
+        private final boolean mCtrl;
+        private final boolean mAlt;
+        private final boolean mShift;
+        /** The lower case character of a character shortcut, or {@code 0} for a named key. */
+        private final char mKeyChar;
+        /** The key code of a named key, or the fallback key code of a character shortcut. */
+        private final int mKeyCode;
+
+        private Parsed(boolean ctrl, boolean alt, boolean shift, char keyChar, int keyCode) {
+            mCtrl = ctrl;
+            mAlt = alt;
+            mShift = shift;
+            mKeyChar = keyChar;
+            mKeyCode = keyCode;
+        }
+
+        boolean ctrl() {
+            return mCtrl;
+        }
+
+        boolean alt() {
+            return mAlt;
+        }
+
+        boolean shift() {
+            return mShift;
+        }
+
+        char keyChar() {
+            return mKeyChar;
+        }
+
+        int keyCode() {
+            return mKeyCode;
+        }
+
+        boolean matches(int keyCode, int unicodeChar, boolean ctrlPressed, boolean altPressed, boolean shiftPressed) {
+            if (ctrlPressed != mCtrl || altPressed != mAlt || shiftPressed != mShift) return false;
+            if (mKeyChar != 0 && unicodeChar != 0
+                && Character.toLowerCase((char) unicodeChar) == mKeyChar) return true;
+            return keyCode == mKeyCode;
+        }
+    }
+
+    /**
+     * Parse {@code shortcut} once, so that hot key handling can compare the result instead of splitting the text
+     * for every key event.
+     *
+     * @return The parsed shortcut, or {@code null} if it cannot be parsed, which never matches.
+     */
+    @Nullable
+    static Parsed parse(@Nullable String shortcut) {
+        if (shortcut == null || shortcut.isEmpty()) return null;
+
+        boolean ctrl = false, alt = false, shift = false;
+        int expectedKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+        char keyChar = 0;
+
+        for (String rawPart : shortcut.split("\\+")) {
+            String part = rawPart.trim().toLowerCase(Locale.ROOT);
+            if (part.isEmpty()) return null;
+            if (KEY_CTRL.equals(part)) ctrl = true;
+            else if (KEY_ALT.equals(part)) alt = true;
+            else if (KEY_SHIFT.equals(part)) shift = true;
+            else if (part.length() == 1) keyChar = part.charAt(0);
+            else expectedKeyCode = keyCodeOf(part);
+        }
+
+        if (keyChar == 0 && expectedKeyCode == KeyEvent.KEYCODE_UNKNOWN) return null;
+        if (keyChar != 0) return new Parsed(ctrl, alt, shift, keyChar, keyCodeOfCharacter(keyChar));
+        return new Parsed(ctrl, alt, shift, (char) 0, expectedKeyCode);
+    }
+
+    /**
      * @return Whether {@code event} presses exactly the combination of {@code shortcut}, like {@code Ctrl+Alt+F}.
      *         A shortcut that cannot be parsed never matches, so a wrong label cannot take a key from the terminal.
      */
@@ -44,35 +125,8 @@ public final class ShellCommandShortcut {
      */
     static boolean matches(@Nullable String shortcut, int keyCode, int unicodeChar,
                            boolean ctrlPressed, boolean altPressed, boolean shiftPressed) {
-        if (shortcut == null || shortcut.isEmpty()) return false;
-
-        String[] parts = shortcut.split("\\+");
-        boolean ctrl = false, alt = false, shift = false;
-        int expectedKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-        char keyChar = 0;
-
-        for (String rawPart : parts) {
-            String part = rawPart.trim().toLowerCase(Locale.ROOT);
-            if (part.isEmpty()) return false;
-            if (KEY_CTRL.equals(part)) ctrl = true;
-            else if (KEY_ALT.equals(part)) alt = true;
-            else if (KEY_SHIFT.equals(part)) shift = true;
-            else if (part.length() == 1) keyChar = part.charAt(0);
-            else expectedKeyCode = keyCodeOf(part);
-        }
-
-        if (keyChar == 0 && expectedKeyCode == KeyEvent.KEYCODE_UNKNOWN) return false;
-        if (ctrlPressed != ctrl || altPressed != alt || shiftPressed != shift) return false;
-
-        if (keyChar != 0) {
-            // The character is the primary comparison, since a shortcut describes the character and not the
-            // physical key. Some hardware keyboards and IMEs report a key without a character while a modifier is
-            // held, so the key code of the character is used as a fallback, otherwise `Ctrl+Shift+P` would not
-            // match on those keyboards.
-            if (unicodeChar != 0 && Character.toLowerCase((char) unicodeChar) == keyChar) return true;
-            return keyCode == keyCodeOfCharacter(keyChar);
-        }
-        return keyCode == expectedKeyCode;
+        Parsed parsed = parse(shortcut);
+        return parsed != null && parsed.matches(keyCode, unicodeChar, ctrlPressed, altPressed, shiftPressed);
     }
 
     /**

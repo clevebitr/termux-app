@@ -1,5 +1,7 @@
 package com.termux.app.commands;
 
+import android.view.KeyEvent;
+
 import com.termux.app.testing.LoggingTestBase;
 
 import org.junit.Assert;
@@ -88,5 +90,84 @@ public class CommandShortcutsTest extends LoggingTestBase {
 
         Assert.assertEquals("Ctrl+Alt+Up", shortcuts.shortcutFor("split-vertical"));
         Assert.assertEquals("Ctrl+Alt+D", shortcuts.shortcutFor("sessions"));
+    }
+
+    @Test
+    public void testDefaultShortcutsAreFoundByOneLookup() {
+        CommandShortcuts shortcuts = parse();
+
+        Assert.assertEquals(CommandShortcuts.ID_PALETTE,
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_P, 'p', true, false, true));
+        Assert.assertEquals("search",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_F, 'f', true, true, false));
+        Assert.assertEquals(ShellCommandCatalog.ID_TOGGLE_KEYBOARD,
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_K, 'k', true, true, false));
+        Assert.assertEquals(ShellCommandCatalog.ID_NEW_SESSION,
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_C, 'c', true, true, false));
+        Assert.assertEquals(ShellCommandCatalog.ID_PREVIOUS_SESSION,
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_P, 'p', true, true, false));
+        Assert.assertEquals(ShellCommandCatalog.ID_NEXT_SESSION,
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_N, 'n', true, true, false));
+        // The exact modifier combination is part of the key, so a missing modifier does not match.
+        Assert.assertNull(shortcuts.commandIdFor(KeyEvent.KEYCODE_F, 'f', true, false, false));
+        Assert.assertNull(shortcuts.commandIdFor(KeyEvent.KEYCODE_UNKNOWN, 0, false, false, false));
+    }
+
+    @Test
+    public void testCharacterShortcutsFollowTheCharacterBeforeThePhysicalKey() {
+        CommandShortcuts shortcuts = parse();
+
+        // A layout where the character comes from another physical key still matches the character.
+        Assert.assertEquals("search",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_E, 'f', true, true, false));
+        // A keyboard that reports no character while a modifier is held falls back to the physical key.
+        Assert.assertEquals("search",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_F, 0, true, true, false));
+        Assert.assertEquals("search",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_UNKNOWN, 'F', true, true, false));
+    }
+
+    @Test
+    public void testNamedKeyShortcut() {
+        CommandShortcuts shortcuts = parse("command-shortcuts", "split-vertical=Ctrl+Alt+Up");
+
+        Assert.assertEquals("split-vertical",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_DPAD_UP, 0, true, true, false));
+        Assert.assertNull(shortcuts.commandIdFor(KeyEvent.KEYCODE_DPAD_DOWN, 0, true, true, false));
+    }
+
+    @Test
+    public void testACancelledShortcutNoLongerTakesTheKey() {
+        CommandShortcuts shortcuts = parse("command-shortcuts", "previous-session=,next-session=");
+
+        Assert.assertNull(shortcuts.commandIdFor(KeyEvent.KEYCODE_P, 'p', true, true, false));
+        Assert.assertNull(shortcuts.commandIdFor(KeyEvent.KEYCODE_N, 'n', true, true, false));
+        Assert.assertEquals("search",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_F, 'f', true, true, false));
+    }
+
+    @Test
+    public void testACustomTerminalActionShortcut() {
+        CommandShortcuts shortcuts = parse("command-shortcuts", "sessions=Ctrl+Alt+D");
+
+        Assert.assertEquals("sessions",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_D, 'd', true, true, false));
+    }
+
+    @Test
+    public void testTheFixedPriorityWinsWhenTwoCommandsShareAShortcut() {
+        CommandShortcuts shortcuts = parse(
+            "command-shortcuts", "split-vertical=Ctrl+Alt+F,sessions=Ctrl+Alt+C");
+
+        // `search` comes before the terminal menu actions, so binding an action to its key does not steal it.
+        Assert.assertEquals("search",
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_F, 'f', true, true, false));
+        // The fixed commands come before the menu actions, so `new-session` keeps its default key.
+        Assert.assertEquals(ShellCommandCatalog.ID_NEW_SESSION,
+            shortcuts.commandIdFor(KeyEvent.KEYCODE_C, 'c', true, true, false));
+
+        CommandShortcuts paletteConflict = parse("command-shortcuts", "search=Ctrl+Shift+P");
+        Assert.assertEquals(CommandShortcuts.ID_PALETTE,
+            paletteConflict.commandIdFor(KeyEvent.KEYCODE_P, 'p', true, false, true));
     }
 }
