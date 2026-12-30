@@ -67,6 +67,13 @@ public final class SearchExtension implements Extension {
             return;
         }
 
+        // Releasing a controller that was not stopped with the previous instance keeps a second set of
+        // listeners from being attached to the same search bar.
+        if (mController != null) {
+            mController.release();
+            mController = null;
+        }
+
         mActivity = (TermuxActivity) context.activity();
         mController = new TerminalSearchController(mActivity);
         mController.setUp();
@@ -75,7 +82,7 @@ public final class SearchExtension implements Extension {
 
     @Override
     public void onDisable() {
-        if (mController != null) mController.hide();
+        if (mController != null) mController.release();
         mController = null;
         mActivity = null;
     }

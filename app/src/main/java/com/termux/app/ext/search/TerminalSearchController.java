@@ -5,6 +5,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.ImageButton;
@@ -52,9 +53,27 @@ public final class TerminalSearchController {
     private Button mRegexButton;
     @Nullable
     private ImageButton mHistoryButton;
+    @Nullable
+    private View mPreviousButton;
+    @Nullable
+    private View mNextButton;
+    @Nullable
+    private View mCloseButton;
+    @Nullable
+    private TextWatcher mTextWatcher;
 
     private boolean mCaseSensitive;
     private boolean mRegex;
+    private boolean mSetUp;
+
+    /** Escape leaves the search bar from any of its children, not only from the text input. */
+    private final View.OnKeyListener mEscapeKeyListener = (view, keyCode, event) -> {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            hide();
+            return true;
+        }
+        return false;
+    };
 
     /**
      * The delay before the query of the bar is applied, so that a search is not run for every keystroke.
@@ -78,6 +97,10 @@ public final class TerminalSearchController {
      * created its content view.
      */
     public void setUp() {
+        // Setting the bar up twice would attach a second set of listeners to the same views, which would
+        // schedule every query twice and close the bar from the first old listener, so it is idempotent.
+        if (mSetUp) return;
+
         mSearchBar = mActivity.findViewById(R.id.terminal_search_bar);
         if (mSearchBar == null) return;
 
@@ -85,7 +108,7 @@ public final class TerminalSearchController {
         mResults = mActivity.findViewById(R.id.terminal_search_results);
         if (mTextInput == null) return;
 
-        mTextInput.addTextChangedListener(new TextWatcher() {
+        mTextWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -96,14 +119,17 @@ public final class TerminalSearchController {
 
             @Override
             public void afterTextChanged(Editable s) {
-                if (mTextInput == null) return;
+                if (mTextInput == null || mSearchBar == null) return;
+                // Clearing the text while the bar is hidden must not schedule a query again.
+                if (mSearchBar.getVisibility() != View.VISIBLE) return;
 
                 // The query is applied after a short delay instead of on every keystroke, since the whole
                 // screen and transcript are searched for each query, which would make typing lag.
                 mTextInput.removeCallbacks(mApplyQueryRunnable);
                 mTextInput.postDelayed(mApplyQueryRunnable, SEARCH_DEBOUNCE_MILLIS);
             }
-        });
+        };
+        mTextInput.addTextChangedListener(mTextWatcher);
 
         mTextInput.setOnEditorActionListener((v, actionId, event) -> {
             // Pressing the enter/search key on the soft or hardware keyboard selects the next match.
@@ -116,17 +142,22 @@ public final class TerminalSearchController {
         });
 
         // Escape leaves the search bar, like it leaves the other surfaces that the keyboard navigation drives.
-        mTextInput.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ESCAPE) {
-                hide();
-                return true;
-            }
-            return false;
-        });
+        // It is attached to every child of the bar, because a key event goes to the focused view and not to the
+        // text input once a button of the bar has the focus.
+        mSearchBar.setOnKeyListener(mEscapeKeyListener);
+        if (mSearchBar instanceof ViewGroup) {
+            ViewGroup bar = (ViewGroup) mSearchBar;
+            for (int index = 0; index < bar.getChildCount(); index++)
+                bar.getChildAt(index).setOnKeyListener(mEscapeKeyListener);
+        }
+        mTextInput.setOnKeyListener(mEscapeKeyListener);
 
-        mActivity.findViewById(R.id.terminal_search_previous_button).setOnClickListener(v -> findNext(false));
-        mActivity.findViewById(R.id.terminal_search_next_button).setOnClickListener(v -> findNext(true));
-        mActivity.findViewById(R.id.terminal_search_close_button).setOnClickListener(v -> hide());
+        mPreviousButton = mActivity.findViewById(R.id.terminal_search_previous_button);
+        mNextButton = mActivity.findViewById(R.id.terminal_search_next_button);
+        mCloseButton = mActivity.findViewById(R.id.terminal_search_close_button);
+        if (mPreviousButton != null) mPreviousButton.setOnClickListener(v -> findNext(false));
+        if (mNextButton != null) mNextButton.setOnClickListener(v -> findNext(true));
+        if (mCloseButton != null) mCloseButton.setOnClickListener(v -> hide());
 
         mCaseSensitiveButton = mActivity.findViewById(R.id.terminal_search_case_button);
         mRegexButton = mActivity.findViewById(R.id.terminal_search_regex_button);
@@ -141,6 +172,56 @@ public final class TerminalSearchController {
 
         updateOptionButtons();
         updateHistoryButton();
+        mSetUp = true;
+    }
+
+    /**
+     * Remove the listeners and the delayed callbacks that {@link #setUp()} installed and hide the bar, so that
+     * a disabled extension leaves no listener behind and enabling it again does not stack a second set.
+     */
+    public void release() {
+        if (isVisible()) hide();
+
+        if (mTextInput != null) {
+            mTextInput.removeCallbacks(mApplyQueryRunnable);
+            if (mTextWatcher != null) mTextInput.removeTextChangedListener(mTextWatcher);
+            mTextInput.setOnEditorActionListener(null);
+            mTextInput.setOnKeyListener(null);
+        }
+        mTextWatcher = null;
+
+        if (mSearchBar != null) {
+            mSearchBar.setOnKeyListener(null);
+            if (mSearchBar instanceof ViewGroup) {
+                ViewGroup bar = (ViewGroup) mSearchBar;
+                for (int index = 0; index < bar.getChildCount(); index++)
+                    bar.getChildAt(index).setOnKeyListener(null);
+            }
+        }
+
+        clearClickListener(mPreviousButton);
+        clearClickListener(mNextButton);
+        clearClickListener(mCloseButton);
+        clearClickListener(mCaseSensitiveButton);
+        clearClickListener(mRegexButton);
+        clearClickListener(mHistoryButton);
+
+        mPreviousButton = null;
+        mNextButton = null;
+        mCloseButton = null;
+        mCaseSensitiveButton = null;
+        mRegexButton = null;
+        mHistoryButton = null;
+        mSearchBar = null;
+        mTextInput = null;
+        mResults = null;
+        mSetUp = false;
+    }
+
+    private static void clearClickListener(@Nullable View view) {
+        if (view == null) return;
+        view.setOnClickListener(null);
+        view.setOnKeyListener(null);
     }
 
     /** Show the search bar and focus its text input, so that the user can type a query. */
@@ -168,6 +249,8 @@ public final class TerminalSearchController {
         // remembered when the bar is closed instead of on every keystroke.
         addCurrentQueryToHistory();
 
+        // The bar is hidden before its text is cleared, so the watcher ignores the clear and cannot schedule
+        // the query again after the debounce was removed.
         mSearchBar.setVisibility(View.GONE);
         mTextInput.removeCallbacks(mApplyQueryRunnable);
         mTextInput.setText(null);
@@ -177,6 +260,7 @@ public final class TerminalSearchController {
 
         terminalView.clearSearch();
         terminalView.requestFocus();
+        KeyboardUtils.hideSoftKeyboard(mActivity, terminalView);
     }
 
     /** @return Whether the search bar is shown. */
