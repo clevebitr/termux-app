@@ -104,7 +104,11 @@ public final class SessionSwitchAnimator {
     }
 
     /**
-     * Draw the current content of the view into a bitmap, which becomes the outgoing frame of the animation.
+     * Draw the current content of the view into a half sized bitmap, which becomes the outgoing frame of the
+     * animation.
+     *
+     * <p>行为 — 位图按视图宽高各取一半（至少 1 像素）创建，再用画布缩放把整屏内容绘入，使位图内存降为整屏的
+     * 四分之一；{@link #play} 中的图片视图以 {@code FIT_XY} 铺满原尺寸，画面略经降采样但位移动画不变。</p>
      *
      * @return The bitmap, or {@code null} if the view is not laid out or the frame cannot be captured, in which
      *         case the caller must not start an animation.
@@ -115,9 +119,11 @@ public final class SessionSwitchAnimator {
         int height = mView.getHeight();
         if (width <= 0 || height <= 0) return null;
 
+        int bitmapWidth = Math.max(1, width / 2);
+        int bitmapHeight = Math.max(1, height / 2);
         Bitmap bitmap;
         try {
-            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
         } catch (OutOfMemoryError e) {
             Logger.logWarn(LOG_TAG, "Not enough memory to capture the terminal frame, the session is switched "
                 + "without an animation");
@@ -125,7 +131,19 @@ public final class SessionSwitchAnimator {
         }
 
         try {
-            mView.draw(new Canvas(bitmap));
+            Canvas canvas = new Canvas(bitmap) {
+                @Override
+                public int getWidth() {
+                    return width;
+                }
+
+                @Override
+                public int getHeight() {
+                    return height;
+                }
+            };
+            canvas.scale((float) bitmapWidth / width, (float) bitmapHeight / height);
+            mView.draw(canvas);
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to capture the terminal frame, the session is "
                 + "switched without an animation", e);
@@ -138,6 +156,9 @@ public final class SessionSwitchAnimator {
 
     /**
      * Slide the captured frame out of the view while the view slides in from the opposite side.
+     *
+     * <p>约束 — 覆盖层按终端视图的宽高布局并以 {@code FIT_XY} 拉伸位图，因此传入的位图可以是降采样后的尺寸，
+     * 但动画位移仍按终端视图的宽度计算。</p>
      *
      * @param outgoing The frame from {@link #capture()}, which this method owns and recycles.
      * @param forward  Whether the next session is shown, which decides the direction.
