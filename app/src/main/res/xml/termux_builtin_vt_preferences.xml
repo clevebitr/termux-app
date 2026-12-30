@@ -15,6 +15,7 @@
         app:title="@string/termux_builtin_vt_behaviour_header">
 
         <SwitchPreferenceCompat
+            app:defaultValue="true"
             app:key="keep-scroll-position-on-output"
             app:summaryOff="@string/termux_terminal_view_keep_scroll_position_off"
             app:summaryOn="@string/termux_terminal_view_keep_scroll_position_on"
