@@ -66,7 +66,7 @@
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
 | `TerminalDrawerController` | `ext/drawer/TerminalDrawerController.java` | 抽屉配色、把手、开合模式、头部概要；`setUp`/`reloadConfig`/`openDrawer`/`updateColors`/`updateSummary`/`setSessionsListAdapter`/`dispose`（禁用时移除监听、锁定抽屉并隐藏把手） | 不要在 Activity 或适配器里另算抽屉颜色与把手位置 |
-| `TerminalSearchController` | `ext/search/TerminalSearchController.java` | 终端内搜索栏与搜索历史；`setUp` 幂等、`release` 移除监听与延时回调 | 不要另写搜索栏 |
+| `TerminalSearchController` | `ext/search/TerminalSearchController.java` | 终端内搜索栏与搜索历史；`setUp` 幂等、`release` 移除监听与延时回调；颜色取活动会话配色，历史弹窗用终端对话框 | 不要另写搜索栏 |
 | `TerminalSplitScreenController` | `ext/split/TerminalSplitScreenController.java` | 分屏状态与两窗格布局 | 不要在 Activity 里直接算分屏布局参数 |
 | `TerminalViewClient` 输入法钩子 | `terminal-view/TerminalViewClient.java`（只读模块，需求方已豁免） | `getInputType`/`getImeOptions` 默认返回入参，`TerminalView` 用它覆盖 `EditorInfo` | 不要在 `app/` 里另做 EditorInfo 注入；默认实现必须保持透传 |
 | `TermuxTerminalFrame` | `terminal/TermuxTerminalFrame.java` | 包装 `TerminalView`；按 `SecondaryButtonBehaviour`（`mouse-right-click` 属性）决定右键转发还是打开面板 | 不要去改只读模块的 `TerminalView`；行为由 `TermuxActivity.applySecondaryButtonBehaviour()` 注入 |
@@ -76,8 +76,8 @@
 | `TerminalPaneHost` / `TwoPaneTerminalLayout` | `terminal/layout/` | 窗格宿主抽象：窗格数量、每个窗格的视图与客户端、活动窗格、按会话查窗格 | 不要直接持有 `TerminalView[]` 与活动索引；会话 attach/detach 与视图创建仍由活动负责 |
 | `TermuxTerminalSessionActivityClient` | `terminal/TermuxTerminalSessionActivityClient.java` | 会话增删与切换（`addNewSession`、`renameSession`、`switchToSession(forward, animate)`、`setCurrentSession`）；动画式切换在 `attachSession` 前后各取一次状态；`onDestroy` 清理延时滚动 | 不要直接操作 `TermuxService` 的会话列表；不要在 `app/` 内另写会话切换顺序 |
 | `SessionSwitchAnimator` | `terminal/SessionSwitchAnimator.java` | 会话切换动画：`Mode`（`slide`/`none`）解析、`capture()` 取旧帧位图、`play()` 旧帧滑出与新内容滑入、`cancel()` 立即结束；`DURATION_MS` 为 220ms | 不要再写第二个切换动画，也不要尝试从只读模块获取手指位移；只能在主线程使用且只能绑定一个终端视图 |
-| `SessionDetails` | `ext/drawer/SessionDetails.java` | 前台进程名、工作目录、短详情 | 不要另写 `/proc` 解析 |
-| `DrawerConfig` / `DrawerHandleView` / `DrawerColorUtils` | `ext/drawer/` | `drawer-*` 属性与把手视图 | 不要另解析 `drawer-*` |
+| `SessionDetails` | `ext/drawer/SessionDetails.java` | 前台进程名、工作目录、短详情；`getShortDetails` 读 `/proc` 只能由后台线程调用，`getCachedShortDetails` 供主线程显示缓存 | 不要另写 `/proc` 解析；不要在主线程序列化读取 |
+| `DrawerConfig` / `DrawerHandleView` / `DrawerColorUtils` | `ext/drawer/` | `drawer-*` 属性与把手视图；配色与对比度辅助，`blend` 委托 `ColorResolver.blendColors` | 不要另解析 `drawer-*` 或另写颜色混合 |
 
 ---
 
@@ -85,7 +85,7 @@
 
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
-| `ColorResolver` | `core/theme/ColorResolver.java` | 解析 `#...` 与 `theme:<name>` 引用（背景、前景、光标、color0-255）；`replaceAlpha`/`scaleAlpha` 提供两种 alpha 语义 | 不要在别处解析颜色字符串、调用 `Color.parseColor` 或自行做 alpha 位运算 |
+| `ColorResolver` | `core/theme/ColorResolver.java` | 解析 `#...` 与 `theme:<name>` 引用（背景、前景、光标、color0-255）；`replaceAlpha`/`scaleAlpha` 两种 alpha 语义；`getSessionColor` 取活动会话配色，`blendColors` 为唯一颜色混合实现 | 不要在别处解析颜色字符串、调用 `Color.parseColor`、做 alpha 位运算或另写混合 |
 | `ConfigRepository` / `ConfigSnapshot` | `core/config/ConfigRepository.java`、`core/config/ConfigSnapshot.java` | `termux.properties` 原始 fork 属性的唯一快照与刷新入口（`current()`/`reload()`）；解析器用 `parseSnapshot(ConfigSnapshot)`，快照只读 | 不要各自读属性文件；测试纯解析时可用 `parse(Properties)` 包装或 `ConfigSnapshot.from(Properties)` |
 | `PropertyKeys` | `core/config/PropertyKeys.java` | 仅由 app 解析且不在共享库列表内的 fork 属性键 | 不要重复定义只读模块已声明的键 |
 | `TermuxAppSharedProperties` | `termux-shared`（只读） | 共享库已解析的属性（终端边距、内边距等） | 不要重复解析共享库已覆盖的键 |
@@ -114,7 +114,7 @@
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
 | `TerminalNotificationManager` | `ext/notifications/TerminalNotificationManager.java` | 卡片、后台通知与历史的总调度；`Listener` 回调 | 不要在别处直接展示通知卡片 |
-| `NotificationOverlayView` | `ext/notifications/NotificationOverlayView.java` | 卡片叠层与布局（含状态栏内距）；`clearAndHide()` 取消过期回调并仅清理卡片，保留容器以便重新启用 | 不要另算卡片位置，也不要对叠层 `removeAllViews()` |
+| `NotificationOverlayView` | `ext/notifications/NotificationOverlayView.java` | 卡片叠层与布局（含状态栏内距）；`setSession` 按活动会话配色原地重着色；`clearAndHide()` 取消过期回调并仅清理卡片，保留容器以便重新启用 | 不要另算卡片位置，也不要对叠层 `removeAllViews()` |
 | `RecentNotifications` / `RecentNotificationsDialog` | `ext/notifications/` | 最近通知列表与对话框 | 不要另写历史列表 |
 | `OscNotificationHandler` / `OscRateLimiter` | `ext/notifications/` | OSC 9/99/777 解析与限流 | 不要另写 OSC 通知解析 |
 | `ExitCodeNotifier` / `AppEventNotifier` / `BackgroundNotifier` | `ext/notifications/` | 失败命令、应用事件、后台通知 | 不要另写通知触发通道 |
@@ -125,11 +125,11 @@
 
 | 扩展 | 路径 | 提供的能力 | 宿主接口 |
 | --- | --- | --- | --- |
-| `statusbar` | `ext/statusbar/` | `StatusBarConfig`/`StatusBarView`/`StatusBarController`/`StatusBarMetrics`/`SparklineView`/`StatusBarPreferencesFragment`，`StatusBarExtension.getConfig()` 供宿主查询；指标在单线程后台执行器采集，`StatusBarController.destroy()` 释放执行器 | 槽位 `status_bar_view`；`ExtensionLayoutHost.requestExtensionLayout()` |
+| `statusbar` | `ext/statusbar/` | `StatusBarConfig`/`StatusBarView`/`StatusBarController`/`StatusBarMetrics`/`SparklineView`/`StatusBarPreferencesFragment`，`StatusBarExtension.getConfig()` 供宿主查询；指标在单线程后台执行器采集，`StatusBarController.destroy()` 释放执行器；可点片段可聚焦并响应回车 | 槽位 `status_bar_view`；`ExtensionLayoutHost.requestExtensionLayout()` |
 | `builtin.vt` | `ext/builtin/` | `BuiltinVtExtension`（**不可禁用**的核心扩展）与 `BuiltinVtPreferencesFragment`；收纳只能在只读模块内实现的行为开关 | 设置页 `builtin-vt`；不要把可关闭的 fork 功能放进这里 |
 | `split` | `ext/split/` | `TerminalSplitScreenController`（窗格排列、分隔条拖拽、活动窗格边框）与 `SplitScreenExtension`；槽位 `terminal_panes_container`/`terminal_split_divider` | `TermuxActivity.setSplitScreen()`（会话挂载仍由宿主负责） |
 | `search` | `ext/search/` | `TerminalSearchController`、`TerminalSearchPreferences`、`SearchExtension`；槽位 `terminal_search_bar` | `TermuxActivity.showTerminalSearch()`/`hideTerminalSearch()`/`refreshTerminalSearch()` |
-| `drawer` | `ext/drawer/` | `TerminalDrawerController`、`TermuxSessionsListViewController`、`DrawerConfig`/`DrawerHandleView`/`DrawerColorUtils`、`SessionDetails`、`DrawerExtension`；槽位 `left_drawer`/`drawer_handle` | `TermuxActivity.getDrawer()`（布局访问）、`openSessionsDrawer()` |
+| `drawer` | `ext/drawer/` | `TerminalDrawerController`、`TermuxSessionsListViewController`、`DrawerConfig`/`DrawerHandleView`/`DrawerColorUtils`、`SessionDetails`、`DrawerExtension`；会话详情在后台执行器读取并按视图绑定 token 更新；槽位 `left_drawer`/`drawer_handle` | `TermuxActivity.getDrawer()`（布局访问）、`openSessionsDrawer()`；不要在主线程序列化读 `/proc` |
 | `notifications` | `ext/notifications/` | `TerminalNotificationManager`（卡片/后台通知/历史）、三个事件适配器、叠层视图与设置页；`NotificationsExtension` 提供事件转发与 `getManager()` | `TermuxActivity.getTerminalNotificationManager()`、`onCommandFinished`/`onBell`/`onOscNotification` 等转发方法 |
 | `volume-keys` | `ext/volumekeys/` | `VolumeKeyActions`（动作派发，`Host` 接口）、`VolumeKeysExtension.perform(...)`、`VolumeKeysPreferencesFragment`；宿主侧状态机留在 `TermuxTerminalViewClient` | `ExtensionHost.isRunning()` 闸门 + `VolumeKeyActions.Host` |
 | `menu` | `ext/menu/` | `TerminalMenuAction`/`TerminalMenuItems`/`TerminalMenuConfig`/`TerminalMenuExtension`/`TerminalMenuPreferencesFragment` 与两个有序列表偏好项；`getConfig()` 供宿主查询面板动作与选择工具条动作 | `TermuxActivity.showCommandPalette()`、`getTerminalMenuConfig()` |
@@ -191,7 +191,7 @@
 
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
-| `TerminalDialogStyles` | `widget/TerminalDialogStyles.java` | 形状令牌（`DIALOG_CORNER_DP`/`ROW_CORNER_DP`）、dp 换算、主题色读取（`themeColor`）、对话框背景与行按下/焦点/选中态 | 不要在别处写 `GradientDrawable` 圆角或 `obtainStyledAttributes` |
+| `TerminalDialogStyles` | `widget/TerminalDialogStyles.java` | 形状令牌（`DIALOG_CORNER_DP`/`ROW_CORNER_DP` 与 `dimens.xml` 对齐，`chipCornerRadiusPx`）、dp 换算、主题色读取、按会话配色的对话框背景/强调色重载、行按下/焦点/选中态 | 不要在别处写 `GradientDrawable` 圆角或 `obtainStyledAttributes` |
 | `TerminalDialogBuilder` | `widget/TerminalDialogBuilder.java` | 终端内对话框的窗口、标题、自动滚动正文（`setScrollable(false)` 供自带列表的调用方关闭）、按钮栏与尺寸限制（`Style` 描述配色与半径）、可聚焦按钮与 `setOnDismissListener` 关闭清理 | 不要新写 `Dialog` + `setLayout` + 透明窗口背景的组合 |
 | `TerminalTextInputDialog` | `widget/TerminalTextInputDialog.java` | 跟随终端配色的单行文本输入（重命名/新建命名会话） | 不要回到只读模块的 `TextInputDialogUtils` |
 | `ThemeOverlay.Termux.Dialog` / `TermuxAlertDialogStyle` | `res/values/themes.xml` | 平台与 Material 3 对话框的圆角与按钮样式 | 不要再设 `shapeAppearanceOverlay` 试图改对话框圆角（对话框读 `alertDialogStyle` 的 `shapeAppearance`） |
