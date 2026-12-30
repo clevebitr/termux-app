@@ -11,6 +11,7 @@ import androidx.preference.PreferenceFragmentCompat;
 
 import com.termux.R;
 import com.termux.app.ForkInfo;
+import com.termux.app.TermuxActivity;
 import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.models.UserAction;
 import com.termux.shared.activities.ReportActivity;
@@ -35,7 +36,7 @@ public class SettingsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         // Pick up changes made to termux.properties outside the settings UI.
-        ConfigRepository.get().reload();
+        reloadConfiguration();
 
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
 
@@ -55,7 +56,16 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         // Pick up changes made outside the settings UI while this activity was paused.
+        reloadConfiguration();
+    }
+
+    /**
+     * Reload the shared properties and notify the terminal activity, so that it applies the same snapshot
+     * when it becomes visible again instead of mixing the new properties with its old derived state.
+     */
+    private void reloadConfiguration() {
         ConfigRepository.get().reload();
+        TermuxActivity.updateTermuxActivityStyling(this, false);
     }
 
     @Override
