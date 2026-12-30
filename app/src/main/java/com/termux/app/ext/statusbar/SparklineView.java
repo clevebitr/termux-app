@@ -37,7 +37,7 @@ public class SparklineView extends View {
     private final Path mPath = new Path();
     private final Path mFillPath = new Path();
 
-    private int mColor = 0xffffffff;
+    private int mColor = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
 
     public SparklineView(@NonNull Context context) {
         this(context, null);

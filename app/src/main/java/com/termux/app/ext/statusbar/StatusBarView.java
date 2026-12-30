@@ -1,16 +1,12 @@
 package com.termux.app.ext.statusbar;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
+import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -23,6 +19,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.core.theme.ColorResolver;
+import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.view.ViewUtils;
 
 import java.util.HashMap;
@@ -81,8 +78,11 @@ public class StatusBarView extends LinearLayout {
     /** The resolved colors of the configured segment colors, by color property value. */
     @NonNull private final Map<String, Integer> mSegmentColorCache = new HashMap<>();
 
+    /** The minimum width of a clickable segment, so that the compact bar still has a wide enough touch target. */
+    private static final int MIN_SEGMENT_TOUCH_WIDTH_DP = 48;
+
     @Nullable private StatusBarConfig mConfig;
-    private int mForegroundColor = 0xffffffff;
+    private int mForegroundColor = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
 
     public StatusBarView(@NonNull Context context) {
         super(context);
@@ -159,12 +159,24 @@ public class StatusBarView extends LinearLayout {
 
             if (segmentViews.container != null && listener != null &&
                 !StatusBarConfig.ACTION_NONE.equals(segment.action)) {
-                segmentViews.container.setOnClickListener(v -> listener.onStatusBarSegmentClicked(segment));
-                segmentViews.container.setClickable(true);
-                segmentViews.container.setFocusable(false);
-                // A segment that can be clicked gets a rounded pressed state, so that the status bar has the
-                // same touch feedback as the other rows and buttons of the app.
-                segmentViews.container.setBackground(createSegmentBackground(
+                LinearLayout container = segmentViews.container;
+                container.setOnClickListener(v -> listener.onStatusBarSegmentClicked(segment));
+                container.setClickable(true);
+                // Only a segment with an action enters the focus order, and it reacts to the confirm keys like
+                // the buttons of the terminal dialogs. The status bar height may be smaller than a full touch
+                // target, so the width is kept at 48dp, the height is limited by the configured status bar height.
+                container.setFocusable(true);
+                container.setMinimumWidth(dpToPx(MIN_SEGMENT_TOUCH_WIDTH_DP));
+                container.setOnKeyListener((view, keyCode, event) -> {
+                    if (event.getAction() != KeyEvent.ACTION_UP) return false;
+                    if (keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_DPAD_CENTER
+                        && keyCode != KeyEvent.KEYCODE_SPACE) return false;
+                    view.performClick();
+                    return true;
+                });
+                // The pressed and focused backgrounds use the shared row states of the terminal dialogs, so the
+                // corners follow the 12dp row token instead of a local constant.
+                container.setBackground(TerminalDialogStyles.createRowBackground(getContext(),
                     getSegmentColor(segment, mForegroundColor, false)));
             }
         }
@@ -279,6 +291,9 @@ public class StatusBarView extends LinearLayout {
         container.setOrientation(HORIZONTAL);
         container.setGravity(Gravity.CENTER_VERTICAL);
         container.setBaselineAligned(false);
+        // A segment without an action must not steal focus from the clickable ones or the terminal.
+        container.setFocusable(false);
+        container.setClickable(false);
         // A segment must not shrink below its content, the row can scroll instead if it is too wide.
         container.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -346,20 +361,6 @@ public class StatusBarView extends LinearLayout {
 
         container.setPadding(dpToPx(4), 0, dpToPx(4), 0);
         return new SegmentViews(container, icon, text, chart);
-    }
-
-    /** @return The pressed background of a clickable segment, which is a rounded flash of the segment color. */
-    @NonNull
-    private StateListDrawable createSegmentBackground(int color) {
-        GradientDrawable pressed = new GradientDrawable();
-        pressed.setShape(GradientDrawable.RECTANGLE);
-        pressed.setCornerRadius(dpToPx(8));
-        pressed.setColor(ColorResolver.replaceAlpha(color, 0.18f));
-
-        StateListDrawable background = new StateListDrawable();
-        background.addState(new int[]{android.R.attr.state_pressed}, pressed);
-        background.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
-        return background;
     }
 
     private int dpToPx(int dp) {
