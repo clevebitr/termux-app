@@ -234,6 +234,9 @@ public final class KeyboardNavigationController {
         Set<String> groups = new LinkedHashSet<>();
         List<KeyboardHintView.Row> directRows = new ArrayList<>();
         for (NavigationCommand command : mCommands) {
+            // An action that cannot run right now must not be advertised, since picking its key would close
+            // the hint without doing anything and would make the hint document keys that do not work.
+            if (!command.isEnabled()) continue;
             List<String> sequence = leaderSequenceOf(command);
             if (sequence == null) continue;
             if (sequence.size() == 1) {
@@ -259,6 +262,7 @@ public final class KeyboardNavigationController {
     private void showGroup(@NonNull List<String> prefix) {
         List<KeyboardHintView.Row> rows = new ArrayList<>();
         for (NavigationCommand command : mCommands) {
+            if (!command.isEnabled()) continue;
             List<String> sequence = leaderSequenceOf(command);
             if (sequence == null || sequence.size() <= prefix.size()) continue;
             if (!sequence.subList(0, prefix.size()).equals(prefix)) continue;
@@ -337,6 +341,7 @@ public final class KeyboardNavigationController {
     @Nullable
     private NavigationCommand commandWithSequence(@NonNull List<String> prefix) {
         for (NavigationCommand command : mCommands) {
+            if (!command.isEnabled()) continue;
             List<String> sequence = leaderSequenceOf(command);
             if (sequence != null && sequence.equals(prefix)) return command;
         }
@@ -345,6 +350,7 @@ public final class KeyboardNavigationController {
 
     private boolean hasCommandsWithPrefix(@NonNull List<String> prefix) {
         for (NavigationCommand command : mCommands) {
+            if (!command.isEnabled()) continue;
             List<String> sequence = leaderSequenceOf(command);
             if (sequence == null || sequence.size() <= prefix.size()) continue;
             if (sequence.subList(0, prefix.size()).equals(prefix)) return true;

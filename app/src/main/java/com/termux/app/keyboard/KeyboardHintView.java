@@ -2,6 +2,7 @@ package com.termux.app.keyboard;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -56,6 +57,7 @@ public final class KeyboardHintView extends LinearLayout {
         int foreground = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
         mTitleView = TerminalDialogStyles.createTextView(context, foreground, TITLE_FONT_SIZE_SP, false, true);
         mTitleView.setSingleLine(true);
+        mTitleView.setEllipsize(TextUtils.TruncateAt.END);
         addView(mTitleView);
 
         mRows = new LinearLayout(context);
@@ -191,8 +193,24 @@ public final class KeyboardHintView extends LinearLayout {
 
         TextView labelView = TerminalDialogStyles.createTextView(context, foreground, ROW_FONT_SIZE_SP, false, false);
         labelView.setSingleLine(true);
-        row.addView(labelView, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        labelView.setEllipsize(TextUtils.TruncateAt.END);
+        // The label keeps its natural width instead of a weight, because a weighted child makes the
+        // wrap_content card stretch to the width of the screen on a tablet.
+        row.addView(labelView, new LinearLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 
         return new RowViews(spacer, row, keyView, labelView);
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        // The card follows the maximum width of the other floating windows, so that a long label or local
+        // configuration does not stretch it across a tablet or a landscape window.
+        int mode = MeasureSpec.getMode(widthMeasureSpec);
+        int size = MeasureSpec.getSize(widthMeasureSpec);
+        int maxWidth = TerminalDialogStyles.dialogMaxWidthPx(getContext());
+        if (mode != MeasureSpec.UNSPECIFIED && size > maxWidth)
+            widthMeasureSpec = MeasureSpec.makeMeasureSpec(maxWidth, mode);
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 }
