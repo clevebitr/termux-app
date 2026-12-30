@@ -102,7 +102,7 @@ public interface Extension {
 ```java
 public interface ExtensionContext {
     @NonNull Activity activity();
-    @NonNull Properties properties();          // ForkProperties.readTermuxProperties()
+    @NonNull Properties properties();          // ConfigRepository.get().current().toProperties()
     @NonNull SharedPreferences extensionSettings();
     @NonNull ExtensionContributions contributions();
     @NonNull ExtensionLogger log();            // 统一前缀与错误隔离
@@ -288,7 +288,7 @@ public final class ExtensionHost {
 
 1. 包整体迁移：`app/statusbar/*` → `ext/statusbar/*`，设置页 `StatusBarPreferencesFragment` 一并迁入；测试同步迁到
    `app/src/test/java/com/termux/app/ext/statusbar/`。
-2. `StatusBarColors` 不属于状态栏：它被对话框、通知卡片与设置页颜色项共用，改名为 `widget/ColorSchemeColors` 下沉。
+2. `StatusBarColors` 不属于状态栏：它被对话框、通知卡片与设置页颜色项共用，改名为 `core/theme/ColorResolver` 下沉。
 3. `StatusBarController` 去掉 `TermuxActivity` 依赖，改为 `(Context, StatusBarView, SegmentListener)`；分段的点击动作
    （Wi-Fi/电池/流量/应用设置、新会话）随功能一起迁入扩展。
 4. 宿主与扩展的单向查询：`TermuxActivity.getStatusBarConfig()` 通过 `ExtensionHost.get(this).extension(ID)` 取实例再读

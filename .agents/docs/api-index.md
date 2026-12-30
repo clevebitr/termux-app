@@ -84,8 +84,9 @@
 
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
-| `ColorSchemeColors` | `widget/ColorSchemeColors.java` | 解析 `#rgb`/`#argb`/`#rrggbb`/`#aarrggbb` 与 `theme:<name>` 引用（背景、前景、光标、color0-255） | 不要在别处解析颜色字符串或用 `Color.parseColor` 处理主题引用 |
-| `ForkProperties` | `properties/ForkProperties.java` | 读取 `termux.properties` 中**不在共享库列表内**的 fork 属性 | 不要各自 `Properties.load` |
+| `ColorResolver` | `core/theme/ColorResolver.java` | 解析 `#...` 与 `theme:<name>` 引用（背景、前景、光标、color0-255）；`replaceAlpha`/`scaleAlpha` 提供两种 alpha 语义 | 不要在别处解析颜色字符串、调用 `Color.parseColor` 或自行做 alpha 位运算 |
+| `ConfigRepository` / `ConfigSnapshot` | `core/config/ConfigRepository.java`、`core/config/ConfigSnapshot.java` | `termux.properties` 原始 fork 属性的唯一快照与刷新入口（`current()`/`reload()`）；解析器用 `parseSnapshot(ConfigSnapshot)`，快照只读 | 不要各自读属性文件；测试纯解析时可用 `parse(Properties)` 包装或 `ConfigSnapshot.from(Properties)` |
+| `PropertyKeys` | `core/config/PropertyKeys.java` | 仅由 app 解析且不在共享库列表内的 fork 属性键 | 不要重复定义只读模块已声明的键 |
 | `TermuxAppSharedProperties` | `termux-shared`（只读） | 共享库已解析的属性（终端边距、内边距等） | 不要重复解析共享库已覆盖的键 |
 | `StatusBarConfig` | `ext/statusbar/StatusBarConfig.java` | `status-bar-*` 解析结果（含 `Segment` 与动作常量） | 不要另解析 `status-bar-*` |
 | `NotificationConfig` | `ext/notifications/NotificationConfig.java` | `notification-*` 解析结果 | 不要另解析 `notification-*` |
@@ -100,7 +101,8 @@
 | `SettingsSearchNavigation` | `fragments/settings/SettingsSearchNavigation.java` | 打开搜索结果并高亮；打开前校验扩展状态与条目可见性 | 不要绕过它直接 `startActivity` 打开设置页 |
 | `PreferenceResetUtils` | `fragments/settings/termux/PreferenceResetUtils.java` | 长按复位单项设置 | 不要另写长按复位 |
 | `PreferenceAccentUtils` | `fragments/settings/PreferenceAccentUtils.java` | 设置页强调色 | 不要另写强调色 |
-| `TermuxPropertyPreferenceDataStore` | `fragments/settings/termux/TermuxPropertyPreferenceDataStore.java` | 偏好项 ↔ `termux.properties` 键；`getInstance(context, recreateActivity)` 返回全应用共享的实例（`recreateActivity` 区分两组属性） | 不要另写属性读写桥，也不要再为每个设置页新建同构子类；只有需要覆写读写方法时才继承 |
+| `TermuxPropertyPreferenceDataStore` | `fragments/settings/termux/TermuxPropertyPreferenceDataStore.java` | 偏好项 ↔ `termux.properties` 键；读取走 `ConfigRepository` 快照，写入后刷新快照并通知界面；实现 `ResettablePreferenceDataStore` | 不要另写属性读写桥；不要在 `get*` 中读磁盘；只有需要覆写读写方法时才继承 |
+| `ResettablePreferenceDataStore` | `fragments/settings/ResettablePreferenceDataStore.java` | 普通 `PreferenceDataStore` 也可声明支持长按复位；`resetToDefault(key)` 返回是否支持该键 | 不要让 `PreferenceResetUtils` 只识别某一种 DataStore |
 | `SettingsActivity` / `SettingsPreferenceFragment` | `fragments/settings/` | 设置入口与页面容器 | 不要新建设置 Activity |
 | `ExtensionPreferencesFragment` | `fragments/settings/ExtensionPreferencesFragment.java` | 扩展设置页基类：扩展闸门与禁用说明、属性 DataStore、长按复位、搜索高亮、强调色；子类只声明 `getExtensionId`/`getPreferencesRes`，需要时覆写 `getPreferencesDataStore`/`onPreferencesCreated` | 不要再在每个扩展页重写创建流程与禁用提示 |
 
@@ -149,6 +151,10 @@
 | `SessionSwitchAnimatorTest` | `terminal/` | `session-switch-animation` 取值解析（默认 `slide`、大小写、未知值回退）与两个帧的位移：起止位置正确且两帧始终保持一整屏间距 |
 | `ResourceClassNameTest` | `app/src/test/java/com/termux/app/ext/` | 资源文件里写的 `com.termux.*` 类名必须存在（自定义控件标签、`app:fragment`）；移动类后忘记改 XML 会在此失败，而不是真机崩溃 |
 | `ShapeTokenTest` | `app/src/test/java/com/termux/app/widget/` | `dimens.xml` 的形状令牌必须等于 `TerminalDialogStyles` 的 Java 常量（配置默认值在无 `Context` 时只能读常量，两侧不一致会让终端菜单与 MD3 对话框圆角漂移） |
+| `ConfigSnapshotTest` | `app/src/test/java/com/termux/app/core/config/` | 快照不可变、默认值回退、列表解析与源对象隔离 |
+| `ColorResolverTest` | `app/src/test/java/com/termux/app/core/theme/` | `replaceAlpha`/`scaleAlpha` 语义与边界；守卫 `Color.parseColor` 只允许出现在 `ColorResolver` |
+| `PreferenceDefaultsSourceTest` | `app/src/test/java/com/termux/app/fragments/settings/termux/` | 默认 true 的开关必须在设置页 XML 声明 `app:defaultValue="true"` |
+| `StatusBarPropertySourceTest` | `app/src/test/java/com/termux/app/ext/statusbar/` | 原始属性只由 `ConfigRepository` 通过 `getProperties(false)` 读取；其他 app 源码不得读原始属性 |
 
 ---
 
@@ -168,7 +174,7 @@
 | 切换软键盘 | `ShellCommandHost.toggleSoftKeyboard()` → `onToggleSoftKeyboardRequest()` | 直接调 Activity 的私有同名方法会递归 |
 | 实现音量键动作 | `ext.volumekeys.VolumeKeyActions.perform(...)` | 不要在 `TermuxTerminalViewClient` 里再写 `switch (action)` |
 | 切换会话 | `TermuxTerminalSessionActivityClient.switchToSession(forward, animate)` | 手势、快捷键与命令面板传 `animate=true`；抽屉点选与关闭会话后的自动切换不传，直接 `setCurrentSession` |
-| 解析颜色 / 主题引用 | `ColorSchemeColors.resolve` | dialogs、通知、设置页共用 |
+| 解析颜色 / 主题引用 | `ColorResolver.resolve` | dialogs、通知、设置页共用 |
 | 取主题色（`?attr/colorPrimary` 等） | `TerminalDialogStyles.themeColor(context, attr, fallback)` | 不要自己 `obtainStyledAttributes` 或用硬编码颜色 |
 | 终端内对话框（菜单、命名、通知历史） | `TerminalDialogBuilder` + `TerminalDialogStyles` | 不要新写 `Dialog` 窗口、按钮栏与尺寸计算 |
 | 对话框圆角与行圆角 | `@dimen/termux_dialog_corner_radius`、`@dimen/termux_row_corner_radius` | 不要在 XML/代码里写死 dp |
