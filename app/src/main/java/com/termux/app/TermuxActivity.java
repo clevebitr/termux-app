@@ -225,6 +225,9 @@ public final class TermuxActivity extends AppCompatActivity
      */
     private final BroadcastReceiver mTermuxActivityBroadcastReceiver = new TermuxActivityBroadcastReceiver();
 
+    /** Whether {@link #mTermuxActivityBroadcastReceiver} is currently registered. */
+    private boolean mIsBroadcastReceiverRegistered;
+
     /**
      * The last toast shown, used cancel current toast before showing new in {@link #showToast(String, boolean)}.
      */
@@ -646,8 +649,8 @@ public final class TermuxActivity extends AppCompatActivity
         View rootView = getTermuxActivityRootView();
         if (rootView != null) rootView.removeCallbacks(mDelayedImeRestart);
 
-        if (mIsInvalidState) return;
-
+        // The receiver is registered before the service is bound, so it must be unregistered even when
+        // the activity ended up in the invalid state, like when binding the service failed.
         unregisterTermuxActivityBroadcastReceiver();
 
         if (mExtensionManager != null) {
@@ -661,6 +664,8 @@ public final class TermuxActivity extends AppCompatActivity
             mTermuxService = null;
         }
 
+        // The service is unbound in the invalid state too, since the bind may have succeeded before an
+        // exception put the activity into it; the catch ignores the exception when it was never bound.
         try {
             unbindService(this);
         } catch (Exception e) {
@@ -2404,10 +2409,17 @@ public final class TermuxActivity extends AppCompatActivity
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS);
 
         registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter);
+        mIsBroadcastReceiverRegistered = true;
     }
 
     private void unregisterTermuxActivityBroadcastReceiver() {
-        unregisterReceiver(mTermuxActivityBroadcastReceiver);
+        if (!mIsBroadcastReceiverRegistered) return;
+        mIsBroadcastReceiverRegistered = false;
+        try {
+            unregisterReceiver(mTermuxActivityBroadcastReceiver);
+        } catch (Exception e) {
+            // The receiver was already unregistered by the system.
+        }
     }
 
     private void fixTermuxActivityBroadcastReceiverIntent(Intent intent) {
