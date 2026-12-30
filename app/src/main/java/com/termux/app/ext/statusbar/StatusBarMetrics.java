@@ -38,7 +38,9 @@ import java.util.Locale;
  *
  * The values are collected lazily, i.e. only when the segment that needs them is refreshed. The cpu
  * usage and the network rates need two samples to be computed, so their readers keep the previous
- * sample and report `-1` (unknown) until a second sample can be taken.
+ * sample and report `-1` (unknown) until a second sample can be taken. Those samples and the ip
+ * cache are kept in fields without synchronization, so the readers must only be called from a
+ * single thread; {@link StatusBarController} calls them on its background refresh executor.
  */
 public final class StatusBarMetrics {
 
@@ -61,8 +63,7 @@ public final class StatusBarMetrics {
      * The minimum interval between two samples of the cpu usage and of the network traffic.
      *
      * A rate that is computed from two samples that were taken a few milliseconds apart is dominated by
-     * the rounding of the counters, so the previous sample is kept until it is this old. This matters when
-     * the status bar takes its first sample and then renders the segments right after it.
+     * the rounding of the counters, so the previous sample is kept until it is this old.
      */
     private static final long MIN_SAMPLE_INTERVAL_MS = 200;
 
@@ -75,19 +76,6 @@ public final class StatusBarMetrics {
 
     public StatusBarMetrics(@NonNull Context context) {
         mContext = context.getApplicationContext();
-    }
-
-    /**
-     * Take the first sample of the metrics that need two samples to compute a value, so that the cpu
-     * usage and the network rates are not unknown when the status bar is first shown.
-     */
-    public void prime() {
-        try {
-            getCpu();
-            getNetworkTraffic();
-        } catch (Exception e) {
-            Logger.logVerbose(LOG_TAG, "Failed to prime the status bar metrics: " + e.getMessage());
-        }
     }
 
     /** @return The current battery state, or {@code null} if the battery broadcast could not be read. */

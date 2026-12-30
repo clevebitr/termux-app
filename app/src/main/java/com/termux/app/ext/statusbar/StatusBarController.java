@@ -13,11 +13,15 @@ import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.logger.Logger;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Drives the status bar: it parses the configuration from the `termux.properties` file, creates the
@@ -27,7 +31,9 @@ import java.util.Map;
  *
  * Only the values of the segments that are shown are collected, and each segment has its own refresh
  * interval, so that the clock can update every second without reading the battery or the network
- * interfaces that often.
+ * interfaces that often. The blocking reads of {@code /proc}, the battery broadcast, the cpu
+ * frequencies and the network interfaces run on a single background thread, and their results are
+ * posted back to the main thread to update the view.
  */
 public class StatusBarController {
 
@@ -47,25 +53,45 @@ public class StatusBarController {
     @NonNull private final SegmentListener mListener;
     @NonNull private final StatusBarMetrics mMetrics;
     @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
+    /** The single thread that collects the metrics, so that the samples are not read concurrently. */
+    @NonNull private final ExecutorService mExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "statusbar-metrics");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @Nullable private StatusBarConfig mConfig;
     /** The time at which each segment should be refreshed next, by segment id. */
     @NonNull private final Map<String, Long> mNextRefreshTimes = new HashMap<>();
 
+    /** Incremented on every reload, so that the results of an older configuration are discarded. */
+    private long mConfigGeneration;
+
     private boolean mStarted;
     private int mBackgroundColor;
     private int mForegroundColor;
 
-    /** The formatter of the clock segment, recreated when the format changes. */
+    /** The id of the refresh whose result is still accepted, or 0 if no result is accepted. Main thread only. */
+    private long mActiveRequestId;
+    /** Whether a background refresh is running, so that two refreshes are not dispatched concurrently. */
+    private boolean mRefreshInFlight;
+    /** Whether every segment must be refreshed once the running refresh has finished. Main thread only. */
+    private boolean mPendingRefreshAll;
+    private long mRequestSequence;
+
+    /** The formatter of the clock segment, only accessed on the executor thread. */
     @Nullable private SimpleDateFormat mClockFormat;
     @Nullable private String mClockFormatPattern;
+    /** The configuration generation of the clock formatter, only accessed on the executor thread. */
+    private long mBackgroundConfigGeneration = -1;
+    /** The tokens of the segment whose format is being applied, only accessed on the executor thread. */
+    @NonNull private final Map<String, String> mTokens = new LinkedHashMap<>();
 
     private final Runnable mTickRunnable = new Runnable() {
         @Override
         public void run() {
             if (!mStarted) return;
             tick();
-            scheduleNextTick();
         }
     };
 
@@ -73,18 +99,14 @@ public class StatusBarController {
      * The runnable that refreshes every segment once after the activity became visible.
      *
      * The refresh is deferred instead of being run in {@link #start()}, since it reads the battery
-     * state, {@code /proc} and the network interfaces on the main thread, which would delay the frame
-     * that shows the activity when it is first started.
+     * state, {@code /proc} and the network interfaces, which would delay the frame that shows the
+     * activity when it is first started. The reads run on the background executor.
      */
     private final Runnable mInitialRefreshRunnable = new Runnable() {
         @Override
         public void run() {
             if (!mStarted) return;
-            // The cpu usage and the network rates need two samples, so the first one is taken here and not
-            // while the activity is being started.
-            mMetrics.prime();
             refreshAllSegments();
-            scheduleNextTick();
         }
     };
 
@@ -114,24 +136,24 @@ public class StatusBarController {
         mBackgroundColor = ColorResolver.resolve(mConfig.backgroundColor, ColorResolver.THEME_BACKGROUND);
         mForegroundColor = ColorResolver.resolve(mConfig.foregroundColor, ColorResolver.THEME_FOREGROUND);
 
-        mClockFormat = null;
-        mClockFormatPattern = null;
+        mConfigGeneration++;
+        mNextRefreshTimes.clear();
 
+        // The colors of each segment are resolved and cached here, not on every refresh.
         mView.setConfig(mConfig, mForegroundColor, mBackgroundColor, segment -> {
             mListener.onStatusBarSegmentClicked(segment);
         });
 
-        mNextRefreshTimes.clear();
         if (mConfig.enabled && !mConfig.segments.isEmpty()) {
-            // The cpu usage and the network rates need two samples. They are taken when the activity
-            // becomes visible instead of here, since this is called while the activity is created.
+            // The cpu usage and the network rates need two samples, so the first one is taken by the
+            // first refresh and they are shown as unknown until the next interval.
             if (mStarted) {
                 // Show the values immediately instead of after the first interval.
                 refreshAllSegments();
-                scheduleNextTick();
             }
             Logger.logDebug(LOG_TAG, "Reloaded status bar, segments: " + mConfig.segments.size());
         } else {
+            mPendingRefreshAll = false;
             mHandler.removeCallbacks(mInitialRefreshRunnable);
             mHandler.removeCallbacks(mTickRunnable);
             mView.setVisibility(android.view.View.GONE);
@@ -156,8 +178,17 @@ public class StatusBarController {
     /** Stop refreshing the segments, called when the activity is not visible anymore. */
     public void stop() {
         mStarted = false;
+        mPendingRefreshAll = false;
+        mActiveRequestId = 0;
+        mRefreshInFlight = false;
         mHandler.removeCallbacks(mInitialRefreshRunnable);
         mHandler.removeCallbacks(mTickRunnable);
+    }
+
+    /** Stop refreshing and release the background executor, called when the extension is disabled. */
+    public void destroy() {
+        stop();
+        mExecutor.shutdownNow();
     }
 
     /** @return Whether the status bar is enabled and has segments. */
@@ -165,27 +196,120 @@ public class StatusBarController {
         return mConfig != null && mConfig.enabled && !mConfig.segments.isEmpty();
     }
 
-    /** Refresh the value of every segment now. */
+    /** Refresh the value of every segment asynchronously. */
     private void refreshAllSegments() {
         if (mConfig == null) return;
 
+        if (mRefreshInFlight) {
+            mPendingRefreshAll = true;
+            return;
+        }
+
         long now = SystemClock.elapsedRealtime();
-        for (StatusBarConfig.Segment segment : mConfig.segments) {
-            refreshSegment(segment);
+        List<StatusBarConfig.Segment> segments = new ArrayList<>(mConfig.segments);
+        for (StatusBarConfig.Segment segment : segments) {
             mNextRefreshTimes.put(segment.id, now + segment.intervalMs);
         }
+
+        if (!dispatchRefresh(segments)) scheduleNextTick();
     }
 
     private void tick() {
         if (mConfig == null || !mConfig.enabled || mConfig.segments.isEmpty()) return;
+        if (mRefreshInFlight) return;
 
         long now = SystemClock.elapsedRealtime();
+        List<StatusBarConfig.Segment> dueSegments = null;
         for (StatusBarConfig.Segment segment : mConfig.segments) {
             Long nextRefreshTime = mNextRefreshTimes.get(segment.id);
             if (nextRefreshTime != null && now < nextRefreshTime) continue;
 
-            refreshSegment(segment);
+            if (dueSegments == null) dueSegments = new ArrayList<>();
+            dueSegments.add(segment);
             mNextRefreshTimes.put(segment.id, now + segment.intervalMs);
+        }
+
+        if (dueSegments != null) {
+            if (!dispatchRefresh(dueSegments)) scheduleNextTick();
+        } else {
+            scheduleNextTick();
+        }
+    }
+
+    /**
+     * Collect the values of the {@code segments} on the background thread. Only one refresh may be
+     * in flight at a time; the caller must check {@link #mRefreshInFlight}. The result is posted to
+     * the main thread and is applied only if the controller is still started and no newer
+     * configuration or request replaced it.
+     */
+    private boolean dispatchRefresh(@NonNull List<StatusBarConfig.Segment> segments) {
+        if (!mStarted || mExecutor.isShutdown()) return false;
+
+        final long requestId = ++mRequestSequence;
+        final long generation = mConfigGeneration;
+        // The list is created per dispatch and is not modified after it is handed to the executor.
+        final List<StatusBarConfig.Segment> requestedSegments = segments;
+
+        mRefreshInFlight = true;
+        mActiveRequestId = requestId;
+
+        try {
+            mExecutor.execute(() -> {
+                List<SegmentUpdate> updates = new ArrayList<>(requestedSegments.size());
+                try {
+                    collectSegmentUpdates(requestedSegments, generation, updates);
+                } catch (Exception e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Failed to refresh the status bar segments", e);
+                }
+                mHandler.post(() -> onRefreshComplete(requestId, generation, updates));
+            });
+            return true;
+        } catch (RuntimeException e) {
+            mRefreshInFlight = false;
+            mActiveRequestId = 0;
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to dispatch the status bar refresh", e);
+            return false;
+        }
+    }
+
+    private void onRefreshComplete(long requestId, long generation, @NonNull List<SegmentUpdate> updates) {
+        if (!mStarted || requestId != mActiveRequestId) return;
+
+        mRefreshInFlight = false;
+        mActiveRequestId = 0;
+
+        if (generation == mConfigGeneration) {
+            for (SegmentUpdate update : updates) {
+                int color = mView.getSegmentColor(update.segment, mForegroundColor, update.isWarning);
+                mView.setSegmentText(update.segment.id, update.text, color);
+                if (update.hasChart) {
+                    mView.setSegmentChartRange(update.segment.id, 0,
+                        update.chartMax != null ? update.chartMax : 0);
+                    mView.addSegmentSample(update.segment.id, update.chartSample);
+                }
+            }
+        }
+
+        if (mPendingRefreshAll) {
+            mPendingRefreshAll = false;
+            refreshAllSegments();
+            return;
+        }
+
+        if (generation == mConfigGeneration) scheduleNextTick();
+    }
+
+    /** Collect and format the values of the segments; runs on the background executor only. */
+    private void collectSegmentUpdates(@NonNull List<StatusBarConfig.Segment> segments, long generation,
+                                       @NonNull List<SegmentUpdate> updates) {
+        if (mBackgroundConfigGeneration != generation) {
+            mClockFormat = null;
+            mClockFormatPattern = null;
+            mBackgroundConfigGeneration = generation;
+        }
+
+        for (StatusBarConfig.Segment segment : segments) {
+            updates.add(buildSegmentUpdate(segment));
         }
     }
 
@@ -211,12 +335,9 @@ public class StatusBarController {
         mHandler.postDelayed(mTickRunnable, delay);
     }
 
-    /**
-     * Collect the value of the {@code segment} and update its view.
-     */
-    private void refreshSegment(@NonNull StatusBarConfig.Segment segment) {
-        if (mConfig == null) return;
-
+    /** Collect and format the value of the {@code segment}; runs on the background executor only. */
+    @NonNull
+    private SegmentUpdate buildSegmentUpdate(@NonNull StatusBarConfig.Segment segment) {
         String text;
         Float chartSample = null;
         Float chartMax = 100f;
@@ -235,25 +356,25 @@ public class StatusBarController {
                         break;
                     }
 
-                    Map<String, String> tokens = new LinkedHashMap<>();
-                    tokens.put("p", StatusBarMetrics.formatPercent(battery.percent));
-                    tokens.put("t", Float.isNaN(battery.temperatureCelsius) ? "-"
+                    mTokens.clear();
+                    mTokens.put("p", StatusBarMetrics.formatPercent(battery.percent));
+                    mTokens.put("t", Float.isNaN(battery.temperatureCelsius) ? "-"
                         : String.format(Locale.ROOT, "%.1f\u00b0C", battery.temperatureCelsius));
-                    tokens.put("s", battery.status);
-                    text = applyTokens(segment.format, tokens);
+                    mTokens.put("s", battery.status);
+                    text = applyTokens(segment.format, mTokens);
                     primaryValue = battery.percent >= 0 ? (double) battery.percent : null;
                     chartSample = battery.percent >= 0 ? (float) battery.percent : null;
                     break;
                 }
                 case StatusBarConfig.SEGMENT_MEMORY: {
                     StatusBarMetrics.Memory memory = mMetrics.getMemory();
-                    Map<String, String> tokens = new LinkedHashMap<>();
-                    tokens.put("p", memory.totalBytes > 0
+                    mTokens.clear();
+                    mTokens.put("p", memory.totalBytes > 0
                         ? StatusBarMetrics.formatPercent(100f * memory.usedBytes / memory.totalBytes) : "-");
-                    tokens.put("u", StatusBarMetrics.formatBytes(memory.usedBytes));
-                    tokens.put("a", StatusBarMetrics.formatBytes(memory.availableBytes));
-                    tokens.put("t", StatusBarMetrics.formatBytes(memory.totalBytes));
-                    text = applyTokens(segment.format, tokens);
+                    mTokens.put("u", StatusBarMetrics.formatBytes(memory.usedBytes));
+                    mTokens.put("a", StatusBarMetrics.formatBytes(memory.availableBytes));
+                    mTokens.put("t", StatusBarMetrics.formatBytes(memory.totalBytes));
+                    text = applyTokens(segment.format, mTokens);
                     if (memory.totalBytes > 0) {
                         float percent = 100f * memory.usedBytes / memory.totalBytes;
                         chartSample = percent;
@@ -263,12 +384,12 @@ public class StatusBarController {
                 }
                 case StatusBarConfig.SEGMENT_CPU: {
                     StatusBarMetrics.Cpu cpu = mMetrics.getCpu();
-                    Map<String, String> tokens = new LinkedHashMap<>();
-                    tokens.put("p", StatusBarMetrics.formatPercent(cpu.percent));
-                    tokens.put("f", StatusBarMetrics.formatFrequency(cpu.averageFrequencyKHz));
-                    tokens.put("m", StatusBarMetrics.formatFrequency(cpu.maxFrequencyKHz));
-                    tokens.put("c", String.valueOf(cpu.cores));
-                    text = applyTokens(segment.format, tokens);
+                    mTokens.clear();
+                    mTokens.put("p", StatusBarMetrics.formatPercent(cpu.percent));
+                    mTokens.put("f", StatusBarMetrics.formatFrequency(cpu.averageFrequencyKHz));
+                    mTokens.put("m", StatusBarMetrics.formatFrequency(cpu.maxFrequencyKHz));
+                    mTokens.put("c", String.valueOf(cpu.cores));
+                    text = applyTokens(segment.format, mTokens);
                     if (cpu.percent >= 0) {
                         chartSample = cpu.percent;
                         primaryValue = (double) cpu.percent;
@@ -277,12 +398,12 @@ public class StatusBarController {
                 }
                 case StatusBarConfig.SEGMENT_NET: {
                     StatusBarMetrics.Traffic network = mMetrics.getNetworkTraffic();
-                    Map<String, String> tokens = new LinkedHashMap<>();
-                    tokens.put("rx", StatusBarMetrics.formatRate(network.rxRateBytesPerSecond));
-                    tokens.put("tx", StatusBarMetrics.formatRate(network.txRateBytesPerSecond));
-                    tokens.put("rxTotal", StatusBarMetrics.formatBytes(network.rxTotalBytes));
-                    tokens.put("txTotal", StatusBarMetrics.formatBytes(network.txTotalBytes));
-                    text = applyTokens(segment.format, tokens);
+                    mTokens.clear();
+                    mTokens.put("rx", StatusBarMetrics.formatRate(network.rxRateBytesPerSecond));
+                    mTokens.put("tx", StatusBarMetrics.formatRate(network.txRateBytesPerSecond));
+                    mTokens.put("rxTotal", StatusBarMetrics.formatBytes(network.rxTotalBytes));
+                    mTokens.put("txTotal", StatusBarMetrics.formatBytes(network.txTotalBytes));
+                    text = applyTokens(segment.format, mTokens);
                     if (network.rxRateBytesPerSecond >= 0 && network.txRateBytesPerSecond >= 0) {
                         float rate = network.rxRateBytesPerSecond + network.txRateBytesPerSecond;
                         chartSample = rate;
@@ -294,24 +415,24 @@ public class StatusBarController {
                 }
                 case StatusBarConfig.SEGMENT_IP: {
                     StatusBarMetrics.Ip ip = mMetrics.getIp();
-                    Map<String, String> tokens = new LinkedHashMap<>();
-                    tokens.put("4", ip.ipv4 != null ? ip.ipv4 : "-");
-                    tokens.put("6", ip.ipv6 != null ? ip.ipv6 : "-");
-                    tokens.put("i", ip.ipv4 != null ? ip.ipv4 : (ip.ipv6 != null ? ip.ipv6 : "-"));
-                    tokens.put("if", ip.interfaceName != null ? ip.interfaceName : "-");
-                    text = applyTokens(segment.format, tokens);
+                    mTokens.clear();
+                    mTokens.put("4", ip.ipv4 != null ? ip.ipv4 : "-");
+                    mTokens.put("6", ip.ipv6 != null ? ip.ipv6 : "-");
+                    mTokens.put("i", ip.ipv4 != null ? ip.ipv4 : (ip.ipv6 != null ? ip.ipv6 : "-"));
+                    mTokens.put("if", ip.interfaceName != null ? ip.interfaceName : "-");
+                    text = applyTokens(segment.format, mTokens);
                     break;
                 }
                 case StatusBarConfig.SEGMENT_PROXY: {
                     StatusBarMetrics.Proxy proxy = mMetrics.getProxy();
-                    Map<String, String> tokens = new LinkedHashMap<>();
+                    mTokens.clear();
                     String hostAndPort = proxy.host != null
                         ? (proxy.port > 0 ? proxy.host + ":" + proxy.port : proxy.host) : "none";
-                    tokens.put("p", hostAndPort);
-                    tokens.put("h", proxy.host != null ? proxy.host : "-");
-                    tokens.put("o", proxy.port > 0 ? String.valueOf(proxy.port) : "-");
-                    tokens.put("t", proxy.type);
-                    text = applyTokens(segment.format, tokens);
+                    mTokens.put("p", hostAndPort);
+                    mTokens.put("h", proxy.host != null ? proxy.host : "-");
+                    mTokens.put("o", proxy.port > 0 ? String.valueOf(proxy.port) : "-");
+                    mTokens.put("t", proxy.type);
+                    text = applyTokens(segment.format, mTokens);
                     break;
                 }
                 default: {
@@ -327,16 +448,7 @@ public class StatusBarController {
         if (!segment.label.isEmpty()) text = segment.label + " " + text;
 
         boolean isWarning = isWarning(segment, primaryValue);
-        mView.setSegmentText(segment.id, text, mView.getSegmentColor(segment, mForegroundColor, isWarning));
-
-        if (chartSample != null) {
-            if (chartMax == null) {
-                mView.setSegmentChartRange(segment.id, 0, 0);
-            } else {
-                mView.setSegmentChartRange(segment.id, 0, chartMax);
-            }
-            mView.addSegmentSample(segment.id, chartSample);
-        }
+        return new SegmentUpdate(segment, text, isWarning, chartSample, chartMax);
     }
 
     /** @return Whether the {@code primaryValue} of the segment reached one of its warning thresholds. */
@@ -346,6 +458,7 @@ public class StatusBarController {
         return segment.warnBelow != null && primaryValue < segment.warnBelow;
     }
 
+    /** Formats the clock; runs on the background executor only, so the formatter is not shared across threads. */
     @NonNull
     private String formatClock(@NonNull String pattern) {
         if (mClockFormat == null || !pattern.equals(mClockFormatPattern)) {
@@ -359,6 +472,26 @@ public class StatusBarController {
         }
 
         return mClockFormat.format(new Date());
+    }
+
+    /** The formatted update of one segment that is posted from the executor to the main thread. */
+    private static final class SegmentUpdate {
+        @NonNull final StatusBarConfig.Segment segment;
+        @NonNull final String text;
+        final boolean isWarning;
+        final boolean hasChart;
+        final float chartSample;
+        @Nullable final Float chartMax;
+
+        SegmentUpdate(@NonNull StatusBarConfig.Segment segment, @NonNull String text, boolean isWarning,
+                      @Nullable Float chartSample, @Nullable Float chartMax) {
+            this.segment = segment;
+            this.text = text;
+            this.isWarning = isWarning;
+            this.hasChart = chartSample != null;
+            this.chartSample = chartSample != null ? chartSample : 0f;
+            this.chartMax = chartMax;
+        }
     }
 
     /**

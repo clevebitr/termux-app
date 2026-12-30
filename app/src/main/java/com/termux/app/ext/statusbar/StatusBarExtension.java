@@ -136,7 +136,7 @@ public final class StatusBarExtension implements Extension {
 
     @Override
     public void onDisable() {
-        if (mController != null) mController.stop();
+        if (mController != null) mController.destroy();
         mController = null;
 
         // The view belongs to the layout of the host, so it is emptied instead of removed, otherwise enabling
