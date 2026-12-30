@@ -1,6 +1,7 @@
 package com.termux.app.ext.host;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -8,20 +9,24 @@ import androidx.annotation.Nullable;
 import com.termux.app.ext.ForkExtensions;
 import com.termux.app.ext.api.Extension;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * 目的 — 提供本进程内扩展状态与登记表的唯一读取入口。
  *
- * <p>行为 — 持有 {@link ForkExtensions#installed()} 的快照，每次读取时用
- * {@link ExtensionGraph} 解析一次规格（{@link ExtensionSpec}）与用户标志的组合，因此终端宿主
- * （{@link ExtensionManager}）、扩展设置页、设置搜索与各功能页闸门看到的状态一定一致。</p>
+ * <p>行为 — 持有 {@link ForkExtensions#installed()} 的快照，并用
+ * {@link ExtensionGraph} 解析一次规格（{@link ExtensionSpec}）与用户标志的组合后缓存结果，使按键、
+ * 触摸、输出与设置页闸门的查询为常数时间。SharedPreferences 中任一扩展开关变化时监听器使缓存失效，
+ * 下一次读取重新解析。</p>
  *
  * <p>约束 — 只在主线程调用；进程内单例，因为扩展设置页与终端 Activity 是两个实例，必须共享同一份
- * 状态。解析在主线程同步完成，扩展数量为个位数，不缓存，以免用户改过标志后读到旧快照。</p>
+ * 状态。不得绕过本类直接读取扩展开关来决定功能是否运行。</p>
  */
 public final class ExtensionHost {
 
@@ -32,10 +37,38 @@ public final class ExtensionHost {
     private final Context appContext;
     @NonNull
     private final List<Extension> installed;
+    @NonNull
+    private final SharedPreferences mPreferences;
+    @NonNull
+    private final SharedPreferences.OnSharedPreferenceChangeListener mPreferenceChangeListener;
+    @Nullable
+    private volatile ResolvedState mResolved;
+
+    private static final class ResolvedState {
+        @NonNull final List<ExtensionStatus> statuses;
+        @NonNull final Map<String, ExtensionState> states;
+        @NonNull final Set<String> disabledIds;
+
+        ResolvedState(@NonNull List<ExtensionStatus> statuses) {
+            this.statuses = Collections.unmodifiableList(statuses);
+            Map<String, ExtensionState> stateMap = new LinkedHashMap<>();
+            Set<String> disabled = new LinkedHashSet<>();
+            for (ExtensionStatus status : statuses) {
+                stateMap.put(status.id, status.state);
+                if (!status.state.isRunning()) disabled.add(status.id);
+            }
+            this.states = Collections.unmodifiableMap(stateMap);
+            this.disabledIds = Collections.unmodifiableSet(disabled);
+        }
+    }
 
     private ExtensionHost(@NonNull Context context) {
         this.appContext = context.getApplicationContext();
         this.installed = ForkExtensions.installed();
+        this.mPreferences = appContext.getSharedPreferences(ExtensionManager.PREFERENCES_NAME, Context.MODE_PRIVATE);
+        // SharedPreferences keeps listeners in a WeakHashMap, so hold the listener here to keep it alive.
+        this.mPreferenceChangeListener = (preferences, key) -> mResolved = null;
+        this.mPreferences.registerOnSharedPreferenceChangeListener(mPreferenceChangeListener);
     }
 
     /** @return The process wide host, creating it on first use. */
@@ -63,8 +96,25 @@ public final class ExtensionHost {
     /** @return The resolved state of every registered extension, dependencies first. */
     @NonNull
     public List<ExtensionStatus> statuses() {
-        return ExtensionGraph.resolve(ExtensionPreferences.specs(installed),
-            ExtensionPreferences.storedFlags(appContext, installed));
+        return resolved().statuses;
+    }
+
+    @NonNull
+    private ResolvedState resolved() {
+        ResolvedState resolved = mResolved;
+        if (resolved != null) return resolved;
+
+        synchronized (this) {
+            resolved = mResolved;
+            if (resolved == null) {
+                List<ExtensionStatus> statuses = new ArrayList<>(ExtensionGraph.resolve(
+                    ExtensionPreferences.specs(installed),
+                    ExtensionPreferences.storedFlags(appContext, installed)));
+                resolved = new ResolvedState(statuses);
+                mResolved = resolved;
+            }
+            return resolved;
+        }
     }
 
     /**
@@ -73,10 +123,7 @@ public final class ExtensionHost {
      */
     @Nullable
     public ExtensionState stateOf(@NonNull String id) {
-        for (ExtensionStatus status : statuses()) {
-            if (status.id.equals(id)) return status.state;
-        }
-        return null;
+        return resolved().states.get(id);
     }
 
     /** @return Whether {@code id} is installed and may run; {@code false} for an unknown id. */
@@ -136,11 +183,7 @@ public final class ExtensionHost {
     /** @return The ids of the installed extensions that may not run, for hiding their entries. */
     @NonNull
     public Set<String> disabledIds() {
-        Set<String> disabled = new LinkedHashSet<>();
-        for (ExtensionStatus status : statuses()) {
-            if (!status.state.isRunning()) disabled.add(status.id);
-        }
-        return Collections.unmodifiableSet(disabled);
+        return resolved().disabledIds;
     }
 
     /**
@@ -151,6 +194,8 @@ public final class ExtensionHost {
     public boolean setEnabled(@NonNull String id, boolean enabled) {
         Extension extension = extension(id);
         if (extension == null) return false;
-        return ExtensionPreferences.setEnabled(appContext, id, enabled, extension.isUserDisableable());
+        boolean accepted = ExtensionPreferences.setEnabled(appContext, id, enabled, extension.isUserDisableable());
+        if (accepted) mResolved = null;
+        return accepted;
     }
 }
