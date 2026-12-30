@@ -154,6 +154,10 @@ public class NotificationCardView extends FrameLayout {
     private int mMaxWidthPx;
     /** The width of the accent bar in pixels, 0 for none. */
     private int mAccentWidthPx;
+    /** The inset of the accent bar from the start edge in pixels, precomputed for drawing. */
+    private int mAccentMarginStartPx;
+    /** The inset of the accent bar from the top and bottom edges in pixels, precomputed for drawing. */
+    private int mAccentMarginVerticalPx;
     private boolean mMonospace;
     /** The style that the card was last drawn with, which is needed when the buttons are rebuilt. */
     @Nullable
@@ -369,11 +373,13 @@ public class NotificationCardView extends FrameLayout {
         setElevation(style.elevationPx);
 
         mAccentWidthPx = style.accentWidthPx;
+        mAccentMarginStartPx = dp(ACCENT_MARGIN_START_DP);
+        mAccentMarginVerticalPx = dp(ACCENT_MARGIN_VERTICAL_DP);
         mAccentPaint.setColor(style.accentColor);
         mAccentPaint.setStyle(Paint.Style.FILL);
 
         // The accent bar is inset from the edges of the card, so the content starts after the margin and the bar.
-        mContent.setPadding(dp(ACCENT_MARGIN_START_DP) + style.accentWidthPx + dp(CARD_PADDING_HORIZONTAL_DP),
+        mContent.setPadding(mAccentMarginStartPx + style.accentWidthPx + dp(CARD_PADDING_HORIZONTAL_DP),
             dp(CARD_PADDING_VERTICAL_DP), dp(2), dp(CARD_PADDING_VERTICAL_DP));
 
         // The body and the details line are slightly smaller than the title, like in the cards of the tui
@@ -443,9 +449,9 @@ public class NotificationCardView extends FrameLayout {
 
         // The bar is a capsule inset from the edges of the card, like the marker of the row of the current
         // session in the sessions drawer, instead of a bar that runs from the top to the bottom edge.
-        float inset = Math.min(dp(ACCENT_MARGIN_VERTICAL_DP),
+        float inset = Math.min(mAccentMarginVerticalPx,
             Math.max(0, (getHeight() - mAccentWidthPx) / 2f));
-        float left = dp(ACCENT_MARGIN_START_DP);
+        float left = mAccentMarginStartPx;
         float radius = mAccentWidthPx / 2f;
         mAccentRect.set(left, inset, left + mAccentWidthPx, getHeight() - inset);
         canvas.drawRoundRect(mAccentRect, radius, radius, mAccentPaint);
