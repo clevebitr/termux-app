@@ -7,8 +7,8 @@ import androidx.annotation.Nullable;
 import androidx.preference.PreferenceDataStore;
 
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.shared.data.DataUtils;
-import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 
 import java.util.ArrayList;
@@ -48,7 +48,7 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
      * not be treated as a change made by the user, otherwise the properties file would be rewritten
      * and the {@link TermuxActivity} recreated every time the settings screen is opened.
      *
-     * The comparison is made against the value read from the file instead of the value being put,
+     * The comparison is made against the value read from the snapshot instead of the value being put,
      * since preferences fall back to their default value if the property is not defined in the file.
      */
     private final Map<String, String> mLastReadValues = new HashMap<>();
@@ -92,7 +92,7 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
 
     @Override
     public boolean getBoolean(String key, boolean defValue) {
-        String value = TermuxSharedProperties.getTermuxPropertyValue(mContext, key);
+        String value = readProperty(key);
         boolean booleanValue = DataUtils.isNullOrEmpty(value) ? defValue : Boolean.parseBoolean(value.trim());
 
         setLastReadValue(key, String.valueOf(booleanValue));
@@ -109,7 +109,7 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
     @Nullable
     @Override
     public String getString(String key, @Nullable String defValue) {
-        String value = TermuxSharedProperties.getTermuxPropertyValue(mContext, key);
+        String value = readProperty(key);
         String stringValue = !DataUtils.isNullOrEmpty(value) ? value : defValue;
 
         setLastReadValue(key, stringValue);
@@ -132,7 +132,7 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
     public Set<String> getStringSet(String key, @Nullable Set<String> defValues) {
         // A property that exists but is empty means that the user selected nothing, while a property that
         // does not exist at all means that the default value of the preference is used.
-        String value = TermuxSharedProperties.getTermuxPropertyValue(mContext, key);
+        String value = readProperty(key);
 
         Set<String> values;
         if (value != null)
@@ -157,7 +157,7 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
 
     @Override
     public int getInt(String key, int defValue) {
-        String value = TermuxSharedProperties.getTermuxPropertyValue(mContext, key);
+        String value = readProperty(key);
         int intValue = DataUtils.isNullOrEmpty(value) ? defValue : DataUtils.getIntFromString(value, defValue);
 
         setLastReadValue(key, String.valueOf(intValue));
@@ -217,9 +217,15 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
     }
 
     /**
-     * Set the value of the property in the properties file and apply the changes to the running
-     * termux app, so that they take effect immediately, without having to restart the app.
+     * @return The raw property value of {@code key} from the configuration snapshot, or {@code null} when the
+     *         property is not defined or commented out.
      */
+    @Nullable
+    protected String readProperty(@Nullable String key) {
+        if (key == null) return null;
+        return ConfigRepository.get().current().getString(key, null);
+    }
+
     /**
      * Reset the {@code key} property to its default value by commenting it out in the `termux.properties`
      * file, since a property that is not set makes the app use its default value.
@@ -229,13 +235,16 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
         setTermuxPropertyValue(key, null);
     }
 
+    /**
+     * Set the value of the property in the properties file and apply the changes to the running termux app,
+     * so that they take effect immediately, without having to restart the app.
+     */
     protected void setTermuxPropertyValue(String key, @Nullable String value) {
         if (key == null) return;
         if (!TermuxSharedProperties.setTermuxPropertyValue(mContext, key, value)) return;
 
-        TermuxAppSharedProperties properties = TermuxAppSharedProperties.getProperties();
-        if (properties != null) properties.loadTermuxPropertiesFromDisk();
-
+        // ConfigRepository reloads the shared properties too, before building the new snapshot.
+        ConfigRepository.get().reload();
         TermuxActivity.updateTermuxActivityStyling(mContext, mRecreateActivity);
     }
 

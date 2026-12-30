@@ -3,10 +3,10 @@ package com.termux.app.ext.notifications;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.core.config.ConfigSnapshot;
+import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
-import com.termux.app.properties.ForkProperties;
-import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
 import java.util.ArrayList;
@@ -24,9 +24,8 @@ import java.util.Properties;
  * file, so the file and the GUI are two views of the same configuration and can be mixed freely.
  *
  * Like the `status-bar-*` keys, the `notification-*` keys are not part of
- * {@link TermuxPropertyConstants#TERMUX_APP_PROPERTIES_LIST}, so the properties must be read with
- * {@code TermuxAppSharedProperties.getProperties(false)}, which reads the file instead of returning
- * the memory cache that is filtered by that list.
+ * {@link TermuxPropertyConstants#TERMUX_APP_PROPERTIES_LIST}, so callers pass the properties of the
+ * {@code ConfigRepository} snapshot instead of the filtered shared library cache.
  */
 public final class NotificationConfig {
 
@@ -247,12 +246,20 @@ public final class NotificationConfig {
      */
     @NonNull
     public static NotificationConfig parse(@Nullable Properties properties) {
+        return parseSnapshot(ConfigSnapshot.from(properties));
+    }
+
+    /**
+     * Parse the configuration from an immutable snapshot of the `termux.properties` file.
+     */
+    @NonNull
+    public static NotificationConfig parseSnapshot(@Nullable ConfigSnapshot snapshot) {
         NotificationConfig config = new NotificationConfig();
-        if (properties == null) properties = new Properties();
+        if (snapshot == null) snapshot = ConfigSnapshot.empty();
 
-        config.enabled = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_ENABLED, false);
+        config.enabled = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_ENABLED, false);
 
-        String position = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_POSITION, POSITION_TOP_END).trim().toLowerCase(Locale.ROOT);
+        String position = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_POSITION, POSITION_TOP_END).trim().toLowerCase(Locale.ROOT);
         if (!POSITIONS.contains(position)) {
             Logger.logWarn(LOG_TAG, "Invalid value \"" + position + "\" for the \""
                 + TermuxPropertyConstants.KEY_NOTIFICATION_POSITION + "\" property, supported values: " + POSITIONS + ", using \"" + POSITION_TOP_END + "\" instead");
@@ -260,44 +267,43 @@ public final class NotificationConfig {
         }
         config.position = position;
 
-        config.maxVisible = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_MAX_VISIBLE,
+        config.maxVisible = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_MAX_VISIBLE,
             DEFAULT_MAX_VISIBLE, MIN_MAX_VISIBLE, MAX_MAX_VISIBLE);
-        config.durationMs = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_DURATION,
+        config.durationMs = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_DURATION,
             DEFAULT_DURATION_MS, MIN_DURATION_MS, MAX_DURATION_MS);
-        config.widthDp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_WIDTH,
+        config.widthDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_WIDTH,
             WIDTH_AUTO, MIN_WIDTH_DP, MAX_WIDTH_DP);
-        config.fontSizeSp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_FONT_SIZE,
+        config.fontSizeSp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_FONT_SIZE,
             DEFAULT_FONT_SIZE_SP, MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP);
-        config.cornerRadiusDp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_CORNER_RADIUS,
+        config.cornerRadiusDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_CORNER_RADIUS,
             DEFAULT_CORNER_RADIUS_DP, MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP);
-        config.elevationDp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_ELEVATION,
+        config.elevationDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_ELEVATION,
             DEFAULT_ELEVATION_DP, MIN_ELEVATION_DP, MAX_ELEVATION_DP);
-        config.borderWidthDp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_BORDER_WIDTH,
+        config.borderWidthDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_BORDER_WIDTH,
             DEFAULT_BORDER_WIDTH_DP, MIN_BORDER_WIDTH_DP, MAX_BORDER_WIDTH_DP);
-        config.accentWidthDp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_WIDTH,
+        config.accentWidthDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_WIDTH,
             DEFAULT_ACCENT_WIDTH_DP, MIN_ACCENT_WIDTH_DP, MAX_ACCENT_WIDTH_DP);
-        config.monospace = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_MONOSPACE, true);
-        config.bodyMaxLines = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_BODY_MAX_LINES,
+        config.monospace = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_MONOSPACE, true);
+        config.bodyMaxLines = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_BODY_MAX_LINES,
             DEFAULT_BODY_MAX_LINES, MIN_BODY_MAX_LINES, MAX_BODY_MAX_LINES);
 
-        config.backgroundColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_BACKGROUND_COLOR, "").trim();
-        config.foregroundColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_FOREGROUND_COLOR, "").trim();
-        config.accentFailureColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_FAILURE_COLOR, "").trim();
-        config.accentSuccessColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_SUCCESS_COLOR, "").trim();
-        config.accentWarningColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_WARNING_COLOR, "").trim();
-        config.accentInfoColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_INFO_COLOR, "").trim();
+        config.backgroundColor = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_BACKGROUND_COLOR, "").trim();
+        config.foregroundColor = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_FOREGROUND_COLOR, "").trim();
+        config.accentFailureColor = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_FAILURE_COLOR, "").trim();
+        config.accentSuccessColor = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_SUCCESS_COLOR, "").trim();
+        config.accentWarningColor = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_WARNING_COLOR, "").trim();
+        config.accentInfoColor = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_ACCENT_INFO_COLOR, "").trim();
 
-        config.exitCodeEnabled = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_ENABLED, true);
-        config.exitCodeShowCwd = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_SHOW_CWD, true);
-        config.exitCodeShowSession = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_SHOW_SESSION, true);
-        config.exitCodeMinDurationSeconds = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_MIN_DURATION,
+        config.exitCodeEnabled = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_ENABLED, true);
+        config.exitCodeShowCwd = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_SHOW_CWD, true);
+        config.exitCodeShowSession = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_SHOW_SESSION, true);
+        config.exitCodeMinDurationSeconds = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_MIN_DURATION,
             DEFAULT_MIN_DURATION_SECONDS, MIN_MIN_DURATION_SECONDS, MAX_MIN_DURATION_SECONDS);
-        config.exitCodeIgnoreCommands.addAll(ForkProperties.getList(properties,
-            TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_IGNORE_COMMANDS, DEFAULT_EXIT_CODE_IGNORE_COMMANDS));
+        config.exitCodeIgnoreCommands.addAll(snapshot.getList(TermuxPropertyConstants.KEY_NOTIFICATION_EXIT_CODE_IGNORE_COMMANDS, DEFAULT_EXIT_CODE_IGNORE_COMMANDS));
 
-        config.eventsEnabled = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_EVENTS_ENABLED, false);
-        String events = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_NOTIFICATION_EVENTS, DEFAULT_EVENTS);
-        for (String eventId : ForkProperties.parseList(events)) {
+        config.eventsEnabled = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_EVENTS_ENABLED, false);
+        String events = snapshot.getString(TermuxPropertyConstants.KEY_NOTIFICATION_EVENTS, DEFAULT_EVENTS);
+        for (String eventId : ConfigSnapshot.parseList(events)) {
             if (!EVENT_IDS.contains(eventId)) {
                 Logger.logWarn(LOG_TAG, "Ignoring unknown value \"" + eventId + "\" for the \""
                     + TermuxPropertyConstants.KEY_NOTIFICATION_EVENTS + "\" property, supported values: " + EVENT_IDS);
@@ -306,15 +312,15 @@ public final class NotificationConfig {
             if (!config.events.contains(eventId)) config.events.add(eventId);
         }
 
-        config.oscEnabled = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_OSC_ENABLED, false);
-        config.oscAllowApp.addAll(ForkProperties.getList(properties, TermuxPropertyConstants.KEY_NOTIFICATION_OSC_ALLOW_APP, ""));
-        config.oscReportClick = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_OSC_REPORT_CLICK, true);
-        config.oscIcons = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_OSC_ICONS, false);
-        config.oscRateLimit = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_OSC_RATE_LIMIT,
+        config.oscEnabled = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_OSC_ENABLED, false);
+        config.oscAllowApp.addAll(snapshot.getList(TermuxPropertyConstants.KEY_NOTIFICATION_OSC_ALLOW_APP, ""));
+        config.oscReportClick = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_OSC_REPORT_CLICK, true);
+        config.oscIcons = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_OSC_ICONS, false);
+        config.oscRateLimit = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_OSC_RATE_LIMIT,
             DEFAULT_OSC_RATE_LIMIT, MIN_OSC_RATE_LIMIT, MAX_OSC_RATE_LIMIT);
 
-        config.backgroundEnabled = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_NOTIFICATION_BACKGROUND_ENABLED, false);
-        config.historySize = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_NOTIFICATION_HISTORY_SIZE,
+        config.backgroundEnabled = snapshot.getBoolean(TermuxPropertyConstants.KEY_NOTIFICATION_BACKGROUND_ENABLED, false);
+        config.historySize = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_NOTIFICATION_HISTORY_SIZE,
             DEFAULT_HISTORY_SIZE, MIN_HISTORY_SIZE, MAX_HISTORY_SIZE);
 
         return config;

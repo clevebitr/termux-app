@@ -3,8 +3,8 @@ package com.termux.app.ext.drawer;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.properties.ForkProperties;
-import com.termux.app.properties.ForkPropertyKeys;
+import com.termux.app.core.config.ConfigSnapshot;
+import com.termux.app.core.config.PropertyKeys;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
@@ -110,10 +110,17 @@ public final class DrawerConfig {
      */
     @NonNull
     public static DrawerConfig parse(@Nullable Properties properties) {
-        if (properties == null) properties = new Properties();
+        return parseSnapshot(ConfigSnapshot.from(properties));
+    }
 
-        String mode = ForkProperties.getString(properties,
-            TermuxPropertyConstants.KEY_DRAWER_OPEN_MODE, DEFAULT_MODE).trim().toLowerCase(Locale.ROOT);
+    /**
+     * Parse the configuration from an immutable snapshot of the `termux.properties` file.
+     */
+    @NonNull
+    public static DrawerConfig parseSnapshot(@Nullable ConfigSnapshot snapshot) {
+        if (snapshot == null) snapshot = ConfigSnapshot.empty();
+
+        String mode = snapshot.getString(TermuxPropertyConstants.KEY_DRAWER_OPEN_MODE, DEFAULT_MODE).trim().toLowerCase(Locale.ROOT);
         if (!MODES.contains(mode)) {
             Logger.logWarn(LOG_TAG, "Invalid value \"" + mode + "\" for the \""
                 + TermuxPropertyConstants.KEY_DRAWER_OPEN_MODE + "\" property, supported values: "
@@ -121,17 +128,13 @@ public final class DrawerConfig {
             mode = DEFAULT_MODE;
         }
 
-        int handleWidthDp = ForkProperties.getInt(LOG_TAG, properties,
-            ForkPropertyKeys.DRAWER_HANDLE_WIDTH,
+        int handleWidthDp = snapshot.getInt(LOG_TAG, PropertyKeys.DRAWER_HANDLE_WIDTH,
             DEFAULT_HANDLE_WIDTH_DP, MIN_HANDLE_WIDTH_DP, MAX_HANDLE_WIDTH_DP);
-        int handleLengthDp = ForkProperties.getInt(LOG_TAG, properties,
-            TermuxPropertyConstants.KEY_DRAWER_HANDLE_LENGTH,
+        int handleLengthDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_DRAWER_HANDLE_LENGTH,
             DEFAULT_HANDLE_LENGTH_DP, MIN_HANDLE_LENGTH_DP, MAX_HANDLE_LENGTH_DP);
-        int handleOpacityPercent = ForkProperties.getInt(LOG_TAG, properties,
-            TermuxPropertyConstants.KEY_DRAWER_HANDLE_OPACITY,
+        int handleOpacityPercent = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_DRAWER_HANDLE_OPACITY,
             DEFAULT_HANDLE_OPACITY_PERCENT, MIN_HANDLE_OPACITY_PERCENT, MAX_HANDLE_OPACITY_PERCENT);
-        int handlePositionPercent = ForkProperties.getInt(LOG_TAG, properties,
-            TermuxPropertyConstants.KEY_DRAWER_HANDLE_POSITION,
+        int handlePositionPercent = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_DRAWER_HANDLE_POSITION,
             DEFAULT_HANDLE_POSITION_PERCENT, MIN_HANDLE_POSITION_PERCENT, MAX_HANDLE_POSITION_PERCENT);
 
         return new DrawerConfig(mode, handleWidthDp, handleLengthDp, handleOpacityPercent, handlePositionPercent);

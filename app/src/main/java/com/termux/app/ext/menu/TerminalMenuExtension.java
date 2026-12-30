@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.ext.api.Extension;
 import com.termux.app.ext.api.ExtensionContext;
 import com.termux.app.ext.api.ExtensionSettingsPage;
@@ -107,8 +108,8 @@ public final class TerminalMenuExtension implements Extension {
     }
 
     private void reloadConfig() {
-        // The `terminal-menu-*` properties are not part of the list that the shared library converts to internal
-        // values, so they are read from the file, like the `status-bar-*` and `notification-*` ones.
-        mConfig = TerminalMenuConfig.parse(com.termux.app.properties.ForkProperties.readTermuxProperties());
+        // The `terminal-menu-*` properties are not part of the shared library property list, so they are
+        // parsed from the ConfigRepository snapshot.
+        mConfig = TerminalMenuConfig.parseSnapshot(ConfigRepository.get().current());
     }
 }

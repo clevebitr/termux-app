@@ -50,8 +50,9 @@ import com.termux.app.ext.search.SearchExtension;
 import com.termux.app.ext.split.SplitScreenExtension;
 import com.termux.app.keyboard.KeyboardNavigationController;
 import com.termux.app.keyboard.NavigationKeymap;
-import com.termux.app.properties.ForkProperties;
-import com.termux.app.properties.ForkPropertyKeys;
+import com.termux.app.core.config.ConfigRepository;
+import com.termux.app.core.config.ConfigSnapshot;
+import com.termux.app.core.config.PropertyKeys;
 import com.termux.app.terminal.KeyboardCompatLog;
 import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxActivityRootView;
@@ -849,23 +850,21 @@ public final class TermuxActivity extends AppCompatActivity
      *         recreated, since the views are created from the panels.
      */
     private boolean reloadProperties() {
-        mProperties.loadTermuxPropertiesFromDisk();
+        ConfigSnapshot configSnapshot = ConfigRepository.get().reload();
 
         // The fork specific properties, like the `drawer-*`, `status-bar-*`, `notification-*`, `terminal-menu-*`
         // and `volume-*` ones, are not part of the properties that the shared library parses, so the extensions
-        // that own them are told to read the file again here, which is the only place every configuration reload
-        // goes through.
+        // that own them are told to reload their configuration from the refreshed snapshot here.
         if (mExtensionManager != null) mExtensionManager.onReload();
 
         // The shortcuts of the palette and the behaviour of the secondary mouse button belong to the host
         // rather than to an extension, so they are read here, which is the single place every reload goes through.
-        Properties forkProperties = ForkProperties.readTermuxProperties();
-        mCommandShortcuts = CommandShortcuts.parse(forkProperties);
-        mKeyboardNavigation.onPropertiesReloaded(forkProperties);
-        mSecondaryButtonBehaviour = parseSecondaryButtonBehaviour(forkProperties);
+        mCommandShortcuts = CommandShortcuts.parseSnapshot(configSnapshot);
+        mKeyboardNavigation.onPropertiesReloaded(configSnapshot);
+        mSecondaryButtonBehaviour = parseSecondaryButtonBehaviour(configSnapshot);
         mSessionSwitchAnimation = SessionSwitchAnimator.Mode.parse(
-            ForkProperties.getString(forkProperties, ForkPropertyKeys.SESSION_SWITCH_ANIMATION, null));
-        mKeyboardCompatLog = ForkProperties.getBoolean(forkProperties, ForkPropertyKeys.KEYBOARD_COMPAT_LOG, false);
+            configSnapshot.getString(PropertyKeys.SESSION_SWITCH_ANIMATION, null));
+        mKeyboardCompatLog = configSnapshot.getBoolean(PropertyKeys.KEYBOARD_COMPAT_LOG, false);
         applySecondaryButtonBehaviour();
 
         for (TermuxTerminalViewClient viewClient : mPanes.getViewClients()) {
@@ -905,10 +904,10 @@ public final class TermuxActivity extends AppCompatActivity
     /** @return The behaviour of the secondary mouse button of the `mouse-right-click` property. */
     @NonNull
     private static TermuxTerminalFrame.SecondaryButtonBehaviour parseSecondaryButtonBehaviour(
-        @Nullable Properties properties) {
-        if (properties == null) return TermuxTerminalFrame.SecondaryButtonBehaviour.AUTO;
+        @Nullable ConfigSnapshot snapshot) {
+        if (snapshot == null) return TermuxTerminalFrame.SecondaryButtonBehaviour.AUTO;
 
-        String value = ForkProperties.getString(properties, ForkPropertyKeys.MOUSE_RIGHT_CLICK, "auto");
+        String value = snapshot.getString(PropertyKeys.MOUSE_RIGHT_CLICK, "auto");
         if (value == null) return TermuxTerminalFrame.SecondaryButtonBehaviour.AUTO;
 
         switch (value.trim().toLowerCase(Locale.ROOT)) {

@@ -6,15 +6,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.shared.logger.Logger;
-import com.termux.app.properties.ForkProperties;
 import com.termux.terminal.TerminalNotification;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 
 /**
  * The manager of the notification cards, which reads the `notification-*` properties, applies them
@@ -144,16 +143,11 @@ public final class TerminalNotificationManager {
     /**
      * Reload the configuration from the `termux.properties` file and apply it to the overlay.
      *
-     * The `notification-*` properties are not part of the `TERMUX_APP_PROPERTIES_LIST` that the
-     * shared library converts to internal values, and `getProperties(true)` only returns the keys of
-     * that list, so the properties must be read from disk directly, like for the `status-bar-*`
-     * properties. Reloads are rare (activity start and styling changes), so reading the file here is
-     * fine.
+     * The `notification-*` properties are not part of `TERMUX_APP_PROPERTIES_LIST`, so they are read
+     * from the ConfigRepository snapshot instead of the filtered shared library cache.
      */
     public void reload() {
-        Properties properties = ForkProperties.readTermuxProperties();
-
-        mConfig = NotificationConfig.parse(properties);
+        mConfig = NotificationConfig.parseSnapshot(ConfigRepository.get().current());
         mOverlay.applyConfig(mConfig);
         mHistory.setCapacity(mConfig.historySize);
 

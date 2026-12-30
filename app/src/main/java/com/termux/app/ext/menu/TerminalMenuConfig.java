@@ -3,9 +3,9 @@ package com.termux.app.ext.menu;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.core.config.ConfigSnapshot;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
-import com.termux.app.properties.ForkProperties;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.view.textselection.TextSelectionCursorController;
 
@@ -26,9 +26,8 @@ import java.util.Properties;
  * terminal and the shape tokens of the app.</p>
  *
  * <p>Like the `status-bar-*` and `notification-*` keys, these keys are not part of
- * {@link TermuxPropertyConstants#TERMUX_APP_PROPERTIES_LIST}, so the properties must be read with
- * {@code TermuxAppSharedProperties.getProperties(false)}, which reads the file instead of returning the
- * memory cache that is filtered by that list.</p>
+ * {@link TermuxPropertyConstants#TERMUX_APP_PROPERTIES_LIST}, so callers pass the properties of the
+ * {@code ConfigRepository} snapshot instead of the filtered shared library cache.</p>
  */
 public final class TerminalMenuConfig {
 
@@ -75,7 +74,7 @@ public final class TerminalMenuConfig {
      */
     @NonNull
     public static TerminalMenuConfig defaults() {
-        return parse(null);
+        return parseSnapshot(ConfigSnapshot.empty());
     }
 
     /**
@@ -85,11 +84,19 @@ public final class TerminalMenuConfig {
      */
     @NonNull
     public static TerminalMenuConfig parse(@Nullable Properties properties) {
-        TerminalMenuConfig config = new TerminalMenuConfig();
-        if (properties == null) properties = new Properties();
+        return parseSnapshot(ConfigSnapshot.from(properties));
+    }
 
-        String menuItems = properties.getProperty(TermuxPropertyConstants.KEY_TERMINAL_MENU_ITEMS, DEFAULT_MENU_ITEMS);
-        for (String id : ForkProperties.parseList(menuItems)) {
+    /**
+     * Parse the configuration from an immutable snapshot of the `termux.properties` file.
+     */
+    @NonNull
+    public static TerminalMenuConfig parseSnapshot(@Nullable ConfigSnapshot snapshot) {
+        TerminalMenuConfig config = new TerminalMenuConfig();
+        if (snapshot == null) snapshot = ConfigSnapshot.empty();
+
+        String menuItems = snapshot.getString(TermuxPropertyConstants.KEY_TERMINAL_MENU_ITEMS, DEFAULT_MENU_ITEMS);
+        for (String id : ConfigSnapshot.parseList(menuItems)) {
             TerminalMenuAction action = TerminalMenuAction.valueOfId(id);
             if (action == null) {
                 Logger.logWarn(LOG_TAG, "Ignoring unknown value \"" + id + "\" for the \""
@@ -100,9 +107,9 @@ public final class TerminalMenuConfig {
             if (!config.menuItems.contains(action)) config.menuItems.add(action);
         }
 
-        String selectionItems = properties.getProperty(TermuxPropertyConstants.KEY_TERMINAL_MENU_SELECTION_TOOLBAR_ITEMS,
+        String selectionItems = snapshot.getString(TermuxPropertyConstants.KEY_TERMINAL_MENU_SELECTION_TOOLBAR_ITEMS,
             DEFAULT_SELECTION_TOOLBAR_ITEMS);
-        for (String id : ForkProperties.parseList(selectionItems)) {
+        for (String id : ConfigSnapshot.parseList(selectionItems)) {
             int action = getSelectionToolbarAction(id);
             if (action == 0) {
                 Logger.logWarn(LOG_TAG, "Ignoring unknown value \"" + id + "\" for the \""

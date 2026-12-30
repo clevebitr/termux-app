@@ -13,7 +13,7 @@ import androidx.annotation.NonNull;
 
 import com.termux.R;
 import com.termux.app.keyboard.NavigationKeymap;
-import com.termux.app.properties.ForkProperties;
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.widget.ColorSchemeColors;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
@@ -130,7 +130,7 @@ public final class RecentNotificationsDialog {
         list.setFocusable(true);
         list.setFocusableInTouchMode(true);
         NavigationKeymap.Matcher matcher = new NavigationKeymap.Matcher(
-            NavigationKeymap.parse(ForkProperties.readTermuxProperties()), NavigationKeymap.listIds());
+            NavigationKeymap.parseSnapshot(ConfigRepository.get().current()), NavigationKeymap.listIds());
 
         int[] selected = {0};
         Runnable updateSelection = () -> {

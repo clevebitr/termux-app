@@ -11,7 +11,6 @@ import com.termux.R;
 import com.termux.app.fragments.settings.PreferenceAccentUtils;
 import com.termux.app.fragments.settings.SettingsSearchNavigation;
 import com.termux.shared.data.DataUtils;
-import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 
 @Keep
 public class AppearancePreferencesFragment extends PreferenceFragmentCompat {
@@ -74,7 +73,7 @@ class AppearancePreferencesDataStore extends TermuxPropertyPreferenceDataStore {
 
     @Override
     public int getInt(String key, int defValue) {
-        String value = TermuxSharedProperties.getTermuxPropertyValue(getContext(), key);
+        String value = readProperty(key);
         int intValue;
         if (DataUtils.isNullOrEmpty(value)) {
             // A SeekBarPreference may pass its own minimum as the default value, so fall back to the

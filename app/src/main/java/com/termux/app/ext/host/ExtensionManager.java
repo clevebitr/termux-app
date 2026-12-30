@@ -7,10 +7,10 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.ext.api.Extension;
 import com.termux.app.ext.api.ExtensionContext;
 import com.termux.app.ext.api.ExtensionLayoutHost;
-import com.termux.app.properties.ForkProperties;
 import com.termux.shared.logger.Logger;
 
 import java.util.ArrayList;
@@ -50,9 +50,6 @@ public final class ExtensionManager {
     private final Map<String, Extension> running = new LinkedHashMap<>();
     @NonNull
     private final Map<String, ExtensionState> states = new LinkedHashMap<>();
-    @Nullable
-    private Properties properties;
-
     public ExtensionManager(@NonNull Activity activity) {
         this.activity = activity;
         this.host = ExtensionHost.get(activity);
@@ -115,7 +112,6 @@ public final class ExtensionManager {
      * still allowed stay untouched, so that their views and listeners are not recreated.</p>
      */
     public void apply() {
-        properties = ForkProperties.readTermuxProperties();
         Map<String, Extension> byId = new LinkedHashMap<>();
         for (Extension extension : installed) byId.put(extension.id(), extension);
 
@@ -148,7 +144,6 @@ public final class ExtensionManager {
             Extension extension = running.get(id);
             if (extension != null) stop(extension);
         }
-        properties = null;
     }
 
     /** Tell the running extensions that the activity became visible, so that periodic work may start. */
@@ -176,10 +171,11 @@ public final class ExtensionManager {
     /**
      * Tell the running extensions that the configuration they read may have changed.
      *
-     * <p>The properties are re-read first, so that an extension which parses them sees the new values.</p>
+     * <p>Callers that changed properties must reload {@code ConfigRepository} before this call (the activity
+     * styling path does so in {@code TermuxActivity.reloadProperties()}); callers that only refresh the color
+     * scheme do not need to.</p>
      */
     public void onReload() {
-        properties = ForkProperties.readTermuxProperties();
         for (Extension extension : new ArrayList<>(running.values())) {
             try {
                 extension.onReload();
@@ -240,7 +236,7 @@ public final class ExtensionManager {
         @NonNull
         @Override
         public Properties properties() {
-            return properties != null ? properties : new Properties();
+            return ConfigRepository.get().current().toProperties();
         }
 
         @NonNull

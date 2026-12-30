@@ -12,13 +12,13 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.config.ConfigSnapshot;
 import com.termux.app.widget.TerminalDialogStyles;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Properties;
 import java.util.Set;
 
 /**
@@ -32,7 +32,7 @@ import java.util.Set;
  *
  * <p>约束 — 只在主线程使用；提示显示期间所有按键都被本控制器消费，因此不会泄漏到终端程序。硬件键盘快捷键被
  * 关闭时（`disable-hardware-keyboard-shortcuts`）前导键同样不生效。属性重载后调用
- * {@link #onPropertiesReloaded(Properties)} 更新键位。</p>
+ * {@link #onPropertiesReloaded(ConfigSnapshot)} 更新键位。</p>
  */
 public final class KeyboardNavigationController {
 
@@ -67,8 +67,8 @@ public final class KeyboardNavigationController {
     }
 
     /** Read the bindings again after the properties were reloaded, and close a hint that shows the old ones. */
-    public void onPropertiesReloaded(@Nullable Properties properties) {
-        mKeymap = NavigationKeymap.parse(properties);
+    public void onPropertiesReloaded(@Nullable ConfigSnapshot snapshot) {
+        mKeymap = NavigationKeymap.parseSnapshot(snapshot);
         hide();
     }
 

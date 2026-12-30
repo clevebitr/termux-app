@@ -14,7 +14,7 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.properties.ForkPropertyKeys;
+import com.termux.app.core.config.PropertyKeys;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
 
@@ -74,7 +74,7 @@ public final class SessionSwitchAnimator {
             if (SLIDE.mValue.equals(normalized)) return SLIDE;
 
             Logger.logWarn(LOG_TAG, "The value \"" + value + "\" for the \""
-                + ForkPropertyKeys.SESSION_SWITCH_ANIMATION
+                + PropertyKeys.SESSION_SWITCH_ANIMATION
                 + "\" property is unknown, using \"" + SLIDE.mValue + "\"");
             return SLIDE;
         }

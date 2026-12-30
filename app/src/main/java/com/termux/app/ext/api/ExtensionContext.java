@@ -23,10 +23,10 @@ public interface ExtensionContext {
     Activity activity();
 
     /**
-     * The properties of the {@code termux.properties} file, read from disk.
+     * A copy of the properties of the current {@code termux.properties} snapshot.
      *
      * <p>Reading the raw properties lets an extension add its own keys without changing the read-only
-     * shared library. Never write to the returned object.</p>
+     * shared library. The returned object is a fresh copy, so writing to it has no effect on the host.</p>
      */
     @NonNull
     Properties properties();

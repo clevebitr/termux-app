@@ -9,7 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.logger.Logger;
-import com.termux.app.properties.ForkProperties;
+import com.termux.app.core.config.ConfigRepository;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
 import com.termux.app.widget.ColorSchemeColors;
 
 /**
@@ -108,15 +107,9 @@ public class StatusBarController {
      * changed, like when the user returns from the settings.
      */
     public void reload() {
-        // The status bar properties are not part of the `TERMUX_APP_PROPERTIES_LIST` that the shared
-        // library converts to internal values, and `getProperties(true)` only returns the keys of
-        // that list, since `SharedProperties.loadPropertiesFromDisk()` drops every other key. So the
-        // properties must be read from disk directly, otherwise the status bar always gets the
-        // default values and never shows up. Reloads are rare (activity start and styling changes),
-        // so reading the file here is fine.
-        Properties properties = ForkProperties.readTermuxProperties();
-
-        mConfig = StatusBarConfig.parse(properties);
+        // The status bar properties are not part of `TERMUX_APP_PROPERTIES_LIST`, so they are read from
+        // the ConfigRepository snapshot, which reads the file outside the filtered shared library cache.
+        mConfig = StatusBarConfig.parseSnapshot(ConfigRepository.get().current());
 
         mBackgroundColor = ColorSchemeColors.resolve(mConfig.backgroundColor, ColorSchemeColors.THEME_BACKGROUND);
         mForegroundColor = ColorSchemeColors.resolve(mConfig.foregroundColor, ColorSchemeColors.THEME_FOREGROUND);

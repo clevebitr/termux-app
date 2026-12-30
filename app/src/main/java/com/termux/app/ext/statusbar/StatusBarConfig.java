@@ -3,9 +3,9 @@ package com.termux.app.ext.statusbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.core.config.ConfigSnapshot;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
-import com.termux.app.properties.ForkProperties;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
 import java.util.ArrayList;
@@ -211,35 +211,43 @@ public final class StatusBarConfig {
      */
     @NonNull
     public static StatusBarConfig parse(@Nullable Properties properties) {
-        StatusBarConfig config = new StatusBarConfig();
-        if (properties == null) properties = new Properties();
+        return parseSnapshot(ConfigSnapshot.from(properties));
+    }
 
-        config.enabled = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_STATUS_BAR_ENABLED, false);
+    /**
+     * Parse the configuration from an immutable snapshot of the `termux.properties` file.
+     */
+    @NonNull
+    public static StatusBarConfig parseSnapshot(@Nullable ConfigSnapshot snapshot) {
+        StatusBarConfig config = new StatusBarConfig();
+        if (snapshot == null) snapshot = ConfigSnapshot.empty();
+
+        config.enabled = snapshot.getBoolean(TermuxPropertyConstants.KEY_STATUS_BAR_ENABLED, false);
         config.positionBottom = POSITION_BOTTOM.equalsIgnoreCase(
-            ForkProperties.getString(properties, TermuxPropertyConstants.KEY_STATUS_BAR_POSITION, POSITION_TOP).trim());
-        config.overlay = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_STATUS_BAR_OVERLAY, false);
-        config.heightDp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_STATUS_BAR_HEIGHT,
+            snapshot.getString(TermuxPropertyConstants.KEY_STATUS_BAR_POSITION, POSITION_TOP).trim());
+        config.overlay = snapshot.getBoolean(TermuxPropertyConstants.KEY_STATUS_BAR_OVERLAY, false);
+        config.heightDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_STATUS_BAR_HEIGHT,
             DEFAULT_HEIGHT_DP, MIN_HEIGHT_DP, MAX_HEIGHT_DP);
-        config.fontSizeSp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_STATUS_BAR_FONT_SIZE,
+        config.fontSizeSp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_STATUS_BAR_FONT_SIZE,
             DEFAULT_FONT_SIZE_SP, MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP);
-        config.paddingHorizontalDp = ForkProperties.getInt(LOG_TAG, properties, TermuxPropertyConstants.KEY_STATUS_BAR_PADDING_HORIZONTAL,
+        config.paddingHorizontalDp = snapshot.getInt(LOG_TAG, TermuxPropertyConstants.KEY_STATUS_BAR_PADDING_HORIZONTAL,
             DEFAULT_PADDING_HORIZONTAL_DP, MIN_PADDING_HORIZONTAL_DP, MAX_PADDING_HORIZONTAL_DP);
 
-        String separator = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_STATUS_BAR_SEPARATOR, DEFAULT_SEPARATOR);
+        String separator = snapshot.getString(TermuxPropertyConstants.KEY_STATUS_BAR_SEPARATOR, DEFAULT_SEPARATOR);
         // A `\t`, `\n` or `\\` in the property value is stored escaped in the properties file.
         config.separator = unescape(separator);
 
-        String align = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_STATUS_BAR_ALIGN, ALIGN_START).trim();
+        String align = snapshot.getString(TermuxPropertyConstants.KEY_STATUS_BAR_ALIGN, ALIGN_START).trim();
         if (!ALIGN_CENTER.equals(align) && !ALIGN_END.equals(align)) align = ALIGN_START;
         config.align = align;
 
-        config.backgroundColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_STATUS_BAR_BACKGROUND_COLOR, "").trim();
-        config.foregroundColor = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_STATUS_BAR_FOREGROUND_COLOR, "").trim();
-        config.showIcons = ForkProperties.getBoolean(properties, TermuxPropertyConstants.KEY_STATUS_BAR_SHOW_ICONS, true);
+        config.backgroundColor = snapshot.getString(TermuxPropertyConstants.KEY_STATUS_BAR_BACKGROUND_COLOR, "").trim();
+        config.foregroundColor = snapshot.getString(TermuxPropertyConstants.KEY_STATUS_BAR_FOREGROUND_COLOR, "").trim();
+        config.showIcons = snapshot.getBoolean(TermuxPropertyConstants.KEY_STATUS_BAR_SHOW_ICONS, true);
         config.iconsAtEnd = "end".equalsIgnoreCase(
-            ForkProperties.getString(properties, TermuxPropertyConstants.KEY_STATUS_BAR_ICONS_POSITION, "start").trim());
+            snapshot.getString(TermuxPropertyConstants.KEY_STATUS_BAR_ICONS_POSITION, "start").trim());
 
-        String enabledSegments = ForkProperties.getString(properties, TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENTS, DEFAULT_SEGMENTS);
+        String enabledSegments = snapshot.getString(TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENTS, DEFAULT_SEGMENTS);
         for (String segmentId : enabledSegments.split(",")) {
             segmentId = segmentId.trim().toLowerCase();
             if (segmentId.isEmpty()) continue;
@@ -249,7 +257,7 @@ public final class StatusBarConfig {
             }
             if (hasSegment(config.segments, segmentId)) continue;
 
-            Segment segment = parseSegment(properties, segmentId);
+            Segment segment = parseSegment(snapshot, segmentId);
             if (segment != null) config.segments.add(segment);
         }
 
@@ -258,24 +266,24 @@ public final class StatusBarConfig {
 
     /** @return The segment configuration for {@code segmentId}, or {@code null} if it is disabled. */
     @Nullable
-    private static Segment parseSegment(@NonNull Properties properties, @NonNull String segmentId) {
+    private static Segment parseSegment(@NonNull ConfigSnapshot snapshot, @NonNull String segmentId) {
         String keyPrefix = TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_PREFIX + segmentId + "-";
 
-        if (!ForkProperties.getBoolean(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_ENABLED, true))
+        if (!snapshot.getBoolean(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_ENABLED, true))
             return null;
 
         Segment segment = new Segment(segmentId);
 
-        String format = ForkProperties.getString(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_FORMAT, null);
+        String format = snapshot.getString(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_FORMAT, null);
         if (format != null && !format.isEmpty()) segment.format = format;
 
-        String label = ForkProperties.getString(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_LABEL, null);
+        String label = snapshot.getString(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_LABEL, null);
         if (label != null) segment.label = label;
 
-        String color = ForkProperties.getString(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_COLOR, null);
+        String color = snapshot.getString(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_COLOR, null);
         if (color != null) segment.color = color.trim();
 
-        String style = ForkProperties.getString(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_STYLE, null);
+        String style = snapshot.getString(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_STYLE, null);
         if (style != null) {
             style = style.trim();
             if (STYLE_CHART.equals(style) || STYLE_TEXT_CHART.equals(style) || STYLE_TEXT.equals(style))
@@ -284,18 +292,18 @@ public final class StatusBarConfig {
                 Logger.logWarn(LOG_TAG, "Invalid style \"" + style + "\" for the \"" + segmentId + "\" status bar segment, using \"" + segment.style + "\" instead");
         }
 
-        String action = ForkProperties.getString(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_ACTION, null);
+        String action = snapshot.getString(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_ACTION, null);
         if (action != null) segment.action = action.trim();
 
-        String interval = ForkProperties.getString(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_INTERVAL, null);
+        String interval = snapshot.getString(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_INTERVAL, null);
         if (interval != null)
-            segment.intervalMs = ForkProperties.getInt(LOG_TAG, properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_INTERVAL,
+            segment.intervalMs = snapshot.getInt(LOG_TAG, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_INTERVAL,
                 segment.intervalMs, MIN_REFRESH_INTERVAL_MS, MAX_REFRESH_INTERVAL_MS);
 
-        segment.warnAbove = ForkProperties.getDouble(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_WARN_ABOVE);
-        segment.warnBelow = ForkProperties.getDouble(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_WARN_BELOW);
+        segment.warnAbove = snapshot.getDouble(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_WARN_ABOVE);
+        segment.warnBelow = snapshot.getDouble(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_WARN_BELOW);
 
-        String warnColor = ForkProperties.getString(properties, keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_WARN_COLOR, null);
+        String warnColor = snapshot.getString(keyPrefix + TermuxPropertyConstants.KEY_STATUS_BAR_SEGMENT_SUFFIX_WARN_COLOR, null);
         if (warnColor != null) segment.warnColor = warnColor.trim();
 
         return segment;

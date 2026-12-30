@@ -5,8 +5,9 @@ import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.core.config.ConfigSnapshot;
+import com.termux.app.core.config.PropertyKeys;
 import com.termux.app.ext.menu.TerminalMenuAction;
-import com.termux.app.properties.ForkPropertyKeys;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
 
@@ -57,7 +58,13 @@ public final class CommandShortcuts {
     /** @return The shortcuts of the {@code properties} of the `termux.properties` file. */
     @NonNull
     public static CommandShortcuts parse(@Nullable Properties properties) {
-        String value = properties != null ? properties.getProperty(ForkPropertyKeys.COMMAND_SHORTCUTS) : null;
+        return parseSnapshot(ConfigSnapshot.from(properties));
+    }
+
+    /** @return The bindings of the `command-shortcuts` property in the snapshot. */
+    @NonNull
+    public static CommandShortcuts parseSnapshot(@Nullable ConfigSnapshot snapshot) {
+        String value = snapshot != null ? snapshot.getString(PropertyKeys.COMMAND_SHORTCUTS, null) : null;
         return DataUtils.isNullOrEmpty(value) ? defaults() : parseValue(value);
     }
 
@@ -87,7 +94,7 @@ public final class CommandShortcuts {
             int separator = entry.indexOf('=');
             if (separator <= 0) {
                 Logger.logWarn(LOG_TAG, "Ignoring \"" + entry.trim() + "\", the entries of the \""
-                    + ForkPropertyKeys.COMMAND_SHORTCUTS + "\" property must be \"id=shortcut\" pairs");
+                    + PropertyKeys.COMMAND_SHORTCUTS + "\" property must be \"id=shortcut\" pairs");
                 continue;
             }
 
@@ -95,7 +102,7 @@ public final class CommandShortcuts {
             String shortcut = entry.substring(separator + 1).trim();
             if (!isKnownId(id)) {
                 Logger.logWarn(LOG_TAG, "Ignoring the shortcut of the unknown command id \"" + id
-                    + "\" of the \"" + ForkPropertyKeys.COMMAND_SHORTCUTS + "\" property");
+                    + "\" of the \"" + PropertyKeys.COMMAND_SHORTCUTS + "\" property");
                 continue;
             }
 

@@ -11,20 +11,21 @@ import androidx.preference.PreferenceFragmentCompat;
 
 import com.termux.R;
 import com.termux.app.ForkInfo;
-import com.termux.shared.activities.ReportActivity;
-import com.termux.shared.file.FileUtils;
-import com.termux.shared.models.ReportInfo;
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.models.UserAction;
-import com.termux.shared.interact.ShareUtils;
+import com.termux.shared.activities.ReportActivity;
+import com.termux.shared.activity.media.AppCompatActivityUtils;
+import com.termux.shared.android.AndroidUtils;
 import com.termux.shared.android.PackageUtils;
+import com.termux.shared.file.FileUtils;
+import com.termux.shared.interact.ShareUtils;
+import com.termux.shared.models.ReportInfo;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxFloatAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences;
-import com.termux.shared.android.AndroidUtils;
-import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.TermuxUtils;
-import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.theme.NightMode;
 
 public class SettingsActivity extends AppCompatActivity {
@@ -32,6 +33,9 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Pick up changes made to termux.properties outside the settings UI.
+        ConfigRepository.get().reload();
 
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
 
@@ -45,6 +49,13 @@ public class SettingsActivity extends AppCompatActivity {
 
         AppCompatActivityUtils.setToolbar(this, com.termux.shared.R.id.toolbar);
         AppCompatActivityUtils.setShowBackButtonInActionBar(this, true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Pick up changes made outside the settings UI while this activity was paused.
+        ConfigRepository.get().reload();
     }
 
     @Override

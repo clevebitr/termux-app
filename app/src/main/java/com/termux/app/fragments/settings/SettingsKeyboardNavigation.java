@@ -7,8 +7,8 @@ import androidx.annotation.NonNull;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.keyboard.NavigationKeymap;
-import com.termux.app.properties.ForkProperties;
 
 
 /**
@@ -35,7 +35,7 @@ public final class SettingsKeyboardNavigation {
         list.setFocusable(true);
 
         NavigationKeymap.Matcher matcher = new NavigationKeymap.Matcher(
-            NavigationKeymap.parse(ForkProperties.readTermuxProperties()), NavigationKeymap.listIds());
+            NavigationKeymap.parseSnapshot(ConfigRepository.get().current()), NavigationKeymap.listIds());
 
         list.setOnKeyListener((view, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;

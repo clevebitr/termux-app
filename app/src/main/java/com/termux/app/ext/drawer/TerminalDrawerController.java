@@ -24,7 +24,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.app.properties.ForkProperties;
+import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.widget.ColorSchemeColors;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.theme.NightMode;
@@ -87,13 +87,10 @@ public final class TerminalDrawerController {
     }
 
     /**
-     * Read the `drawer-*` properties again and apply them.
-     *
-     * <p>The properties are not part of the ones that the shared library parses, so they are read from the file
-     * on every reload, like the `status-bar-*` and `notification-*` ones.</p>
+     * Read the `drawer-*` properties again from the configuration snapshot and apply them.
      */
     public void reloadConfig() {
-        mConfig = DrawerConfig.parse(ForkProperties.readTermuxProperties());
+        mConfig = DrawerConfig.parseSnapshot(ConfigRepository.get().current());
         applyConfig();
     }
 

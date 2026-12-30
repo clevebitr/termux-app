@@ -1,18 +1,19 @@
-package com.termux.app.properties;
+package com.termux.app.core.config;
 
 /**
- * 目的 — 集中声明 fork 自有、且不共享库 {@code TERMUX_APP_PROPERTIES_LIST} 内的属性键。
+ * 目的 — 集中声明仅由 app 解析、且不在共享库
+ * {@code TERMUX_APP_PROPERTIES_LIST} 内的 fork 属性键。
  *
- * <p>行为 — 只提供常量。这些键由 {@link ForkProperties} 从磁盘读取，因为共享库的属性加载会丢弃不在其列表内的键：
- * 通过共享库写入的属性在下次加载时会被过滤掉，因此只能存在于 `termux.properties` 文本中。</p>
+ * <p>行为 — 只提供常量。这些键由 {@link ConfigRepository} 提供的属性快照暴露，因为共享库的属性加载会丢弃
+ * 不在其列表内的键，且共享库的缓存会把它们全部过滤掉。</p>
  *
  * <p>约束 — 已由只读模块 {@code TermuxPropertyConstants} 声明的 fork 键（`drawer-*`、`status-bar-*`、
  * `notification-*`、`terminal-menu-*` 等）一律继续使用只读模块的常量，不要在这里重复定义；新增键必须先确认
  * 只读模块没有同名常量，否则两处会指向同一属性却各自解析。</p>
  */
-public final class ForkPropertyKeys {
+public final class PropertyKeys {
 
-    private ForkPropertyKeys() {
+    private PropertyKeys() {
     }
 
     /**

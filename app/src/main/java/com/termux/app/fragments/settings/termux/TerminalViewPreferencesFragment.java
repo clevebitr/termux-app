@@ -10,14 +10,13 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 
 import com.termux.R;
+import com.termux.app.core.config.PropertyKeys;
 import com.termux.app.fragments.settings.PreferenceAccentUtils;
 import com.termux.app.fragments.settings.SettingsSearchNavigation;
-import com.termux.app.properties.ForkPropertyKeys;
 import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxShellIntegration;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 
 @Keep
 public class TerminalViewPreferencesFragment extends PreferenceFragmentCompat {
@@ -84,7 +83,7 @@ class TerminalViewPreferencesDataStore extends TermuxPropertyPreferenceDataStore
      * The key of the preference whose property holds one of two names instead of a boolean, so that the property
      * file can describe the animation rather than only whether it is on.
      */
-    private static final String KEY_SESSION_SWITCH_ANIMATION = ForkPropertyKeys.SESSION_SWITCH_ANIMATION;
+    private static final String KEY_SESSION_SWITCH_ANIMATION = PropertyKeys.SESSION_SWITCH_ANIMATION;
 
     private final TermuxAppSharedPreferences mPreferences;
 
@@ -133,7 +132,7 @@ class TerminalViewPreferencesDataStore extends TermuxPropertyPreferenceDataStore
         }
 
         if (KEY_SESSION_SWITCH_ANIMATION.equals(key)) {
-            String value = TermuxSharedProperties.getTermuxPropertyValue(getContext(), key);
+            String value = readProperty(key);
             boolean enabled = SessionSwitchAnimator.Mode.parse(value) != SessionSwitchAnimator.Mode.NONE;
             // The value that was read is remembered as the property value rather than the boolean, since the
             // switch persists the property value again right after it is initialized from this getter.

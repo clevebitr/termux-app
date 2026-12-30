@@ -5,7 +5,8 @@ import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.properties.ForkPropertyKeys;
+import com.termux.app.core.config.ConfigSnapshot;
+import com.termux.app.core.config.PropertyKeys;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
 
@@ -152,7 +153,13 @@ public final class NavigationKeymap {
     /** @return The bindings of the `keyboard-navigation-keys` property of {@code properties}. */
     @NonNull
     public static NavigationKeymap parse(@Nullable Properties properties) {
-        String value = properties != null ? properties.getProperty(ForkPropertyKeys.KEYBOARD_NAVIGATION_KEYS) : null;
+        return parseSnapshot(ConfigSnapshot.from(properties));
+    }
+
+    /** @return The bindings of the `keyboard-navigation-keys` property in the snapshot. */
+    @NonNull
+    public static NavigationKeymap parseSnapshot(@Nullable ConfigSnapshot snapshot) {
+        String value = snapshot != null ? snapshot.getString(PropertyKeys.KEYBOARD_NAVIGATION_KEYS, null) : null;
         return DataUtils.isNullOrEmpty(value) ? defaults() : parseValue(value);
     }
 
@@ -173,7 +180,7 @@ public final class NavigationKeymap {
             int separator = entry.indexOf('=');
             if (separator <= 0) {
                 Logger.logWarn(LOG_TAG, "Ignoring \"" + entry.trim() + "\", the entries of the \""
-                    + ForkPropertyKeys.KEYBOARD_NAVIGATION_KEYS + "\" property must be \"id=sequence\" pairs");
+                    + PropertyKeys.KEYBOARD_NAVIGATION_KEYS + "\" property must be \"id=sequence\" pairs");
                 continue;
             }
 
@@ -182,7 +189,7 @@ public final class NavigationKeymap {
 
             if (!isKnownId(id)) {
                 Logger.logWarn(LOG_TAG, "Ignoring the binding of the unknown navigation id \"" + id
-                    + "\" of the \"" + ForkPropertyKeys.KEYBOARD_NAVIGATION_KEYS + "\" property");
+                    + "\" of the \"" + PropertyKeys.KEYBOARD_NAVIGATION_KEYS + "\" property");
                 continue;
             }
 
