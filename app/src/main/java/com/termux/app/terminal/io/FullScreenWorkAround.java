@@ -3,8 +3,11 @@ package com.termux.app.terminal.io;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 
 import com.termux.app.TermuxActivity;
+
+import java.util.IdentityHashMap;
 
 /**
  * Work around for fullscreen mode in Termux to fix ExtraKeysView not being visible.
@@ -15,23 +18,48 @@ import com.termux.app.TermuxActivity;
  * For more information, see https://issuetracker.google.com/issues/36911528
  */
 public class FullScreenWorkAround {
+    /** Main thread only; entries must be removed by {@link #release(TermuxActivity)}. */
+    private static final IdentityHashMap<TermuxActivity, FullScreenWorkAround> ACTIVE =
+        new IdentityHashMap<>();
+
     private final View mChildOfContent;
     private int mUsableHeightPrevious;
     private final ViewGroup.LayoutParams mViewGroupLayoutParams;
+    private final ViewTreeObserver.OnGlobalLayoutListener mLayoutListener =
+        this::possiblyResizeChildOfContent;
 
     private final int mNavBarHeight;
 
 
+    /**
+     * Register the layout listener of {@code activity} once, so that recreating the toolbar pager does not
+     * add another listener to the first child of the content view.
+     */
     public static void apply(TermuxActivity activity) {
-        new FullScreenWorkAround(activity);
+        if (activity == null || ACTIVE.containsKey(activity)) return;
+
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        if (content == null || content.getChildCount() == 0) return;
+
+        ACTIVE.put(activity, new FullScreenWorkAround(activity, content));
     }
 
-    private FullScreenWorkAround(TermuxActivity activity) {
-        ViewGroup content = activity.findViewById(android.R.id.content);
+    /** Remove the layout listener that {@link #apply(TermuxActivity)} added to the content child. */
+    public static void release(TermuxActivity activity) {
+        if (activity == null) return;
+        FullScreenWorkAround workAround = ACTIVE.remove(activity);
+        if (workAround != null) workAround.dispose();
+    }
+
+    private FullScreenWorkAround(TermuxActivity activity, ViewGroup content) {
         mChildOfContent = content.getChildAt(0);
         mViewGroupLayoutParams = mChildOfContent.getLayoutParams();
         mNavBarHeight = activity.getNavBarHeight();
-        mChildOfContent.getViewTreeObserver().addOnGlobalLayoutListener(this::possiblyResizeChildOfContent);
+        mChildOfContent.getViewTreeObserver().addOnGlobalLayoutListener(mLayoutListener);
+    }
+
+    private void dispose() {
+        mChildOfContent.getViewTreeObserver().removeOnGlobalLayoutListener(mLayoutListener);
     }
 
     private void possiblyResizeChildOfContent() {

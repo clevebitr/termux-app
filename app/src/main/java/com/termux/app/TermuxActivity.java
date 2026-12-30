@@ -77,6 +77,7 @@ import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalFrame;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
+import com.termux.app.terminal.io.FullScreenWorkAround;
 import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.app.terminal.layout.TerminalPaneHost;
@@ -651,6 +652,7 @@ public final class TermuxActivity extends AppCompatActivity
 
         // The receiver is registered before the service is bound, so it must be unregistered even when
         // the activity ended up in the invalid state, like when binding the service failed.
+        FullScreenWorkAround.release(this);
         unregisterTermuxActivityBroadcastReceiver();
 
         if (mExtensionManager != null) {
