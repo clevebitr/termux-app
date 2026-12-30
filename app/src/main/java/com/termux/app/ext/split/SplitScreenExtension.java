@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.TermuxActivity;
 import com.termux.app.ext.api.Extension;
 import com.termux.app.ext.api.ExtensionContext;
 import com.termux.app.ext.api.ExtensionViewSlot;
@@ -34,6 +35,8 @@ public final class SplitScreenExtension implements Extension {
 
     @Nullable
     private TerminalSplitScreenController mController;
+    @Nullable
+    private ExtensionContext mContext;
 
     @NonNull
     @Override
@@ -78,6 +81,7 @@ public final class SplitScreenExtension implements Extension {
             return;
         }
 
+        mContext = context;
         mController = new TerminalSplitScreenController(context.activity(),
             new FrameLayout[]{primaryPane, secondaryPane}, panesContainer, divider);
         mController.setUpDividerTouchListener();
@@ -86,12 +90,20 @@ public final class SplitScreenExtension implements Extension {
 
     @Override
     public void onDisable() {
+        // Move the active pane back to the primary one before hiding the secondary pane, so that the
+        // activity updates its active view and focus target while both panes still exist.
+        if (mContext != null && mContext.activity() instanceof TermuxActivity) {
+            TermuxActivity activity = (TermuxActivity) mContext.activity();
+            activity.setActiveTerminalPane(0);
+            activity.clearFinishedSecondaryPaneSession();
+        }
         if (mController != null) {
             mController.setEnabled(false);
             mController.updateLayout();
             mController.updatePaneActiveStates(0);
         }
         mController = null;
+        mContext = null;
     }
 
     /** @return Whether the two panes are shown; {@code false} while the extension is disabled. */

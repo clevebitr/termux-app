@@ -50,6 +50,9 @@ public final class ExtensionManager {
     private final Map<String, Extension> running = new LinkedHashMap<>();
     @NonNull
     private final Map<String, ExtensionState> states = new LinkedHashMap<>();
+    /** Whether the activity is visible, so that a newly applied extension is started as well. */
+    private boolean mStarted;
+
     public ExtensionManager(@NonNull Activity activity) {
         this.activity = activity;
         this.host = ExtensionHost.get(activity);
@@ -85,9 +88,9 @@ public final class ExtensionManager {
     }
 
     /**
-     * @return The state that the manager last applied, or {@code null} if it has not applied yet. Unlike
-     *         {@link ExtensionHost#stateOf(String)} this includes {@link ExtensionState#FORCED_DISABLED}, which
-     *         the manager sets when an extension throws while starting.
+     * @return The state that the manager last applied, or {@code null} if it has not applied yet. This includes
+     *         {@link ExtensionState#FORCED_DISABLED}, which the manager sets when an extension throws while
+     *         starting and reports to {@link ExtensionHost#stateOf(String)} as well.
      */
     @Nullable
     public ExtensionState stateOf(@NonNull String id) {
@@ -140,14 +143,22 @@ public final class ExtensionManager {
 
     /** Stop every running extension. Called when the activity is destroyed. */
     public void destroy() {
+        mStarted = false;
         for (String id : new ArrayList<>(running.keySet())) {
             Extension extension = running.get(id);
             if (extension != null) stop(extension);
         }
+        host.clearRuntimeStates();
     }
 
-    /** Tell the running extensions that the activity became visible, so that periodic work may start. */
+    /**
+     * Apply pending enable changes and tell the running extensions that the activity became visible, so
+     * that periodic work may start. Applying first means an extension that was enabled while the activity
+     * was stopped receives its {@link Extension#onStart()} after {@link Extension#onEnable(ExtensionContext)}.
+     */
     public void onStart() {
+        apply();
+        mStarted = true;
         for (Extension extension : new ArrayList<>(running.values())) {
             try {
                 extension.onStart();
@@ -159,6 +170,7 @@ public final class ExtensionManager {
 
     /** Tell the running extensions that the activity is no longer visible, so that periodic work must stop. */
     public void onStop() {
+        mStarted = false;
         for (Extension extension : new ArrayList<>(running.values())) {
             try {
                 extension.onStop();
@@ -171,9 +183,8 @@ public final class ExtensionManager {
     /**
      * Tell the running extensions that the configuration they read may have changed.
      *
-     * <p>Callers that changed properties must reload {@code ConfigRepository} before this call (the activity
-     * styling path does so in {@code TermuxActivity.reloadProperties()}); callers that only refresh the color
-     * scheme do not need to.</p>
+     * <p>Callers must reload {@code ConfigRepository} and refresh the host keymap before this call; the
+     * activity styling path does so once per event in {@code TermuxActivity.reloadProperties()}.</p>
      */
     public void onReload() {
         for (Extension extension : new ArrayList<>(running.values())) {
@@ -199,9 +210,20 @@ public final class ExtensionManager {
         try {
             extension.onEnable(new Context(extension.id()));
             Logger.logInfo(LOG_TAG, "Started extension: " + extension.id());
+            // An extension enabled while the activity is already visible, like when the settings change is
+            // applied on resume, has to enter the started state as well.
+            if (mStarted) {
+                try {
+                    extension.onStart();
+                } catch (Throwable throwable) {
+                    Logger.logStackTraceWithMessage(LOG_TAG,
+                        "Failed to start the extension: " + extension.id(), throwable);
+                }
+            }
         } catch (Throwable throwable) {
             running.remove(extension.id());
             states.put(extension.id(), ExtensionState.FORCED_DISABLED);
+            host.setRuntimeState(extension.id(), ExtensionState.FORCED_DISABLED);
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to start extension: " + extension.id(), throwable);
         }
     }

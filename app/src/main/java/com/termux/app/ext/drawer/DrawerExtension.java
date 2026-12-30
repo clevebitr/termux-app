@@ -121,11 +121,19 @@ public final class DrawerExtension implements Extension {
 
         if (mController != null) {
             ListView listView = mController.getSessionsListView();
-            if (listView != null) listView.setAdapter(null);
+            if (listView != null) {
+                // The list view outlives the extension, so its listeners must not keep the old adapter
+                // or controller alive after the extension is disabled.
+                listView.setOnKeyListener(null);
+                listView.setOnItemClickListener(null);
+                listView.setOnItemLongClickListener(null);
+                listView.setAdapter(null);
+            }
             mController.setSessionsListAdapter(null);
             mController.closeDrawer();
             mController.dispose();
         }
+        if (mListKeyMatcher != null) mListKeyMatcher.reset();
         mSessionsAdapter = null;
         mListKeyMatcher = null;
         mController = null;

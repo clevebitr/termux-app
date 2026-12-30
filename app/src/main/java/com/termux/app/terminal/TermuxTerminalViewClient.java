@@ -376,8 +376,13 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public void copyModeChanged(boolean copyMode) {
-        // Disable drawer while copying.
-        mActivity.getDrawer().setDrawerLockMode(copyMode ? DrawerLayout.LOCK_MODE_LOCKED_CLOSED : DrawerLayout.LOCK_MODE_UNLOCKED);
+        // Disable drawer while copying, and keep it locked once the drawer extension is disabled so that
+        // leaving copy mode cannot unlock an empty drawer again.
+        DrawerLayout drawer = mActivity.getDrawer();
+        if (drawer == null) return;
+        boolean lockClosed = copyMode || !mActivity.isSessionsDrawerAvailable();
+        drawer.setDrawerLockMode(lockClosed
+            ? DrawerLayout.LOCK_MODE_LOCKED_CLOSED : DrawerLayout.LOCK_MODE_UNLOCKED);
     }
 
 
@@ -417,7 +422,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
                 mTermuxTerminalSessionActivityClient.switchToSession(false, true);
             } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                mActivity.getDrawer().openDrawer(Gravity.LEFT);
+                // The drawer can only be opened while its extension is running, like via the handle or menu.
+                if (mActivity.isSessionsDrawerAvailable()) mActivity.openSessionsDrawer();
             } else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                 mActivity.getDrawer().closeDrawers();
             } else if (unicodeChar == 'm'/* palette */) {

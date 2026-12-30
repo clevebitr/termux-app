@@ -23,7 +23,8 @@ import java.util.Set;
  * <p>行为 — 持有 {@link ForkExtensions#installed()} 的快照，并用
  * {@link ExtensionGraph} 解析一次规格（{@link ExtensionSpec}）与用户标志的组合后缓存结果，使按键、
  * 触摸、输出与设置页闸门的查询为常数时间。SharedPreferences 中任一扩展开关变化时监听器使缓存失效，
- * 下一次读取重新解析。</p>
+ * 下一次读取重新解析。{@link ExtensionManager} 上报的运行时启动失败（{@link ExtensionState#FORCED_DISABLED}）
+ * 同样合并进解析结果，使设置页显示与入口闸门一致。</p>
  *
  * <p>约束 — 只在主线程调用；进程内单例，因为扩展设置页与终端 Activity 是两个实例，必须共享同一份
  * 状态。不得绕过本类直接读取扩展开关来决定功能是否运行。</p>
@@ -43,6 +44,13 @@ public final class ExtensionHost {
     private final SharedPreferences.OnSharedPreferenceChangeListener mPreferenceChangeListener;
     @Nullable
     private volatile ResolvedState mResolved;
+    /**
+     * Runtime states reported by {@link ExtensionManager}, like {@link ExtensionState#FORCED_DISABLED}
+     * after an extension failed to start. They only override an otherwise enabled preference state, so a
+     * user who disables a failed extension still sees it as disabled.
+     */
+    @NonNull
+    private final Map<String, ExtensionState> mRuntimeStates = new LinkedHashMap<>();
 
     private static final class ResolvedState {
         @NonNull final List<ExtensionStatus> statuses;
@@ -110,6 +118,14 @@ public final class ExtensionHost {
                 List<ExtensionStatus> statuses = new ArrayList<>(ExtensionGraph.resolve(
                     ExtensionPreferences.specs(installed),
                     ExtensionPreferences.storedFlags(appContext, installed)));
+                for (int i = 0; i < statuses.size(); i++) {
+                    ExtensionStatus status = statuses.get(i);
+                    ExtensionState runtimeState = mRuntimeStates.get(status.id);
+                    if (runtimeState != null && runtimeState != status.state && status.state.isRunning()) {
+                        statuses.set(i, new ExtensionStatus(status.id, status.requires,
+                            status.userDisableable, runtimeState, status.missingDependency));
+                    }
+                }
                 resolved = new ResolvedState(statuses);
                 mResolved = resolved;
             }
@@ -195,7 +211,38 @@ public final class ExtensionHost {
         Extension extension = extension(id);
         if (extension == null) return false;
         boolean accepted = ExtensionPreferences.setEnabled(appContext, id, enabled, extension.isUserDisableable());
-        if (accepted) mResolved = null;
+        if (accepted) {
+            clearRuntimeState(id);
+            mResolved = null;
+        }
         return accepted;
+    }
+
+    /**
+     * Report a state that differs from the preference-resolved state, like a start failure recorded by
+     * {@link ExtensionManager}. The override is only applied while the preference resolves to
+     * {@link ExtensionState#ENABLED}, so disabling the extension still shows it as disabled.
+     */
+    void setRuntimeState(@NonNull String id, @NonNull ExtensionState state) {
+        synchronized (this) {
+            mRuntimeStates.put(id, state);
+            mResolved = null;
+        }
+    }
+
+    /** Forget the runtime state of one extension, like after the user changed its enabled flag. */
+    void clearRuntimeState(@NonNull String id) {
+        synchronized (this) {
+            if (mRuntimeStates.remove(id) != null) mResolved = null;
+        }
+    }
+
+    /** Forget the runtime states of the previous {@link ExtensionManager} application. */
+    void clearRuntimeStates() {
+        synchronized (this) {
+            if (mRuntimeStates.isEmpty()) return;
+            mRuntimeStates.clear();
+            mResolved = null;
+        }
     }
 }
