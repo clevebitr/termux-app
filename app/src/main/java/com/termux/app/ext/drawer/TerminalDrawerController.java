@@ -66,6 +66,15 @@ public final class TerminalDrawerController {
     @Nullable
     private Drawable mSessionRowBackground;
 
+    @Nullable
+    private DrawerLayout.DrawerListener mDrawerListener;
+    @Nullable
+    private View mHandleParent;
+    @Nullable
+    private View.OnLayoutChangeListener mHandleParentLayoutListener;
+    /** Whether the rows of the list must be rebound when the drawer starts opening. */
+    private boolean mRowsNeedRefresh;
+
     public TerminalDrawerController(@NonNull TermuxActivity activity) {
         mActivity = activity;
     }
@@ -85,6 +94,33 @@ public final class TerminalDrawerController {
     /** Let the controller refresh the rows of the session list when the colors of the drawer change. */
     public void setSessionsListAdapter(@Nullable TermuxSessionsListViewController adapter) {
         mSessionsListAdapter = adapter;
+    }
+
+    /**
+     * Remove the listeners that {@link #setUp()} added to the drawer layout and to the parent of the handle,
+     * hide the handle and lock the drawer closed, so that a disabled drawer does not keep receiving layout
+     * and drawer changes or leave an unusable handle on the screen.
+     */
+    public void dispose() {
+        DrawerLayout drawer = mActivity.getDrawer();
+        if (drawer != null) {
+            if (mDrawerListener != null) drawer.removeDrawerListener(mDrawerListener);
+            drawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START);
+        }
+        mDrawerListener = null;
+
+        if (mHandleParent != null && mHandleParentLayoutListener != null)
+            mHandleParent.removeOnLayoutChangeListener(mHandleParentLayoutListener);
+        mHandleParent = null;
+        mHandleParentLayoutListener = null;
+
+        DrawerHandleView handle = mActivity.findViewById(R.id.drawer_handle);
+        if (handle != null) {
+            handle.setOnOpenDrawerListener(null);
+            handle.setAlpha(1f);
+            handle.setVisibility(View.GONE);
+        }
+        mRowsNeedRefresh = false;
     }
 
     /**
@@ -226,8 +262,14 @@ public final class TerminalDrawerController {
         updateSummary();
 
         // The rows that are already laid out keep the colors of the previous color scheme, and the accent
-        // strip of the current session may have moved to another row.
-        notifyRowsChanged();
+        // strip of the current session may have moved to another row. A closed drawer is refreshed when it
+        // starts opening, so its rows are not rebound while it is hidden.
+        if (isOpen()) {
+            mRowsNeedRefresh = false;
+            notifyRowsChanged();
+        } else {
+            mRowsNeedRefresh = true;
+        }
     }
 
     /** @return The accent color at the opacity that the `drawer-handle-opacity` property configures. */
@@ -249,28 +291,37 @@ public final class TerminalDrawerController {
         // The handle is drawn under the drawer, so it is faded out while the drawer is dragged open, which
         // also makes it clear that the touch of the drawer belongs to the drawer.
         DrawerLayout drawer = mActivity.getDrawer();
-        if (drawer != null) {
-            drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+        if (drawer != null && mDrawerListener == null) {
+            mDrawerListener = new DrawerLayout.SimpleDrawerListener() {
                 @Override
                 public void onDrawerSlide(@NonNull View drawerView, float slideOffset) {
                     handle.setAlpha(1f - slideOffset);
+                    if (slideOffset > 0 && mRowsNeedRefresh) {
+                        mRowsNeedRefresh = false;
+                        notifyRowsChanged();
+                    }
                 }
 
                 @Override
                 public void onDrawerOpened(@NonNull View drawerView) {
                     // The details of a session may have changed while the drawer was closed.
                     updateSummary();
+                    mRowsNeedRefresh = false;
                     notifyRowsChanged();
                 }
-            });
+            };
+            drawer.addDrawerListener(mDrawerListener);
         }
 
         // The position of the handle is a fraction of the height of the screen, so it is re-applied when the
         // height of the layout changes, like when the soft keyboard or the extra keys change it.
         View parent = (View) handle.getParent();
-        if (parent != null) parent.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                                              oldLeft, oldTop, oldRight, oldBottom) ->
-            positionHandle());
+        if (parent != null && mHandleParentLayoutListener == null) {
+            mHandleParent = parent;
+            mHandleParentLayoutListener = (view, left, top, right, bottom,
+                                          oldLeft, oldTop, oldRight, oldBottom) -> positionHandle();
+            parent.addOnLayoutChangeListener(mHandleParentLayoutListener);
+        }
     }
 
     /**

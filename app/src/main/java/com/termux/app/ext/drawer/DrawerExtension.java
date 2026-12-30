@@ -49,7 +49,8 @@ public final class DrawerExtension implements Extension {
     private TermuxSessionsListViewController mSessionsAdapter;
     @Nullable
     private NavigationKeymap.Matcher mListKeyMatcher;
-    private boolean mDrawerListenerInstalled;
+    @Nullable
+    private DrawerLayout.DrawerListener mDrawerListener;
 
     @NonNull
     @Override
@@ -92,8 +93,8 @@ public final class DrawerExtension implements Extension {
         mActivity = (TermuxActivity) context.activity();
         mController = new TerminalDrawerController(mActivity);
         mController.reloadConfig();
+        // setUp() applies the colors of the current session, so they are not applied twice here.
         mController.setUp();
-        mController.updateColors(mActivity.getCurrentSession());
 
         setupSessionsList(mActivity);
         context.logInfo("Sessions drawer enabled");
@@ -111,15 +112,22 @@ public final class DrawerExtension implements Extension {
 
     @Override
     public void onDisable() {
+        if (mActivity != null) {
+            DrawerLayout drawer = mActivity.getDrawer();
+            if (drawer != null && mDrawerListener != null)
+                drawer.removeDrawerListener(mDrawerListener);
+        }
+        mDrawerListener = null;
+
         if (mController != null) {
-            android.widget.ListView listView = mController.getSessionsListView();
+            ListView listView = mController.getSessionsListView();
             if (listView != null) listView.setAdapter(null);
             mController.setSessionsListAdapter(null);
             mController.closeDrawer();
+            mController.dispose();
         }
         mSessionsAdapter = null;
         mListKeyMatcher = null;
-        mDrawerListenerInstalled = false;
         mController = null;
         mActivity = null;
     }
@@ -156,7 +164,7 @@ public final class DrawerExtension implements Extension {
     }
 
     /** Apply the color scheme of {@code session} to the drawer and to the rows of the session list. */
-    public void updateColors(@Nullable com.termux.terminal.TerminalSession session) {
+    public void updateColors(@Nullable TerminalSession session) {
         if (mController != null) mController.updateColors(session);
     }
 
@@ -177,7 +185,7 @@ public final class DrawerExtension implements Extension {
             return;
         }
 
-        android.widget.ListView listView = mController != null ? mController.getSessionsListView() : null;
+        ListView listView = mController != null ? mController.getSessionsListView() : null;
         if (listView == null) return;
 
         mSessionsAdapter = new TermuxSessionsListViewController(activity,
@@ -198,10 +206,9 @@ public final class DrawerExtension implements Extension {
     /** Give the session list the focus while the drawer is open, so that the vim keys reach it. */
     private void installDrawerFocusListener(@NonNull TermuxActivity activity) {
         DrawerLayout drawer = activity.getDrawer();
-        if (drawer == null || mDrawerListenerInstalled) return;
-        mDrawerListenerInstalled = true;
+        if (drawer == null || mDrawerListener != null) return;
 
-        drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+        mDrawerListener = new DrawerLayout.SimpleDrawerListener() {
             @Override
             public void onDrawerOpened(@NonNull View drawerView) {
                 if (mController == null) return;
@@ -216,7 +223,8 @@ public final class DrawerExtension implements Extension {
                 if (mListKeyMatcher != null) mListKeyMatcher.reset();
                 if (activity.getTerminalView() != null) activity.getTerminalView().requestFocus();
             }
-        });
+        };
+        drawer.addDrawerListener(mDrawerListener);
     }
 
     /** @return Whether {@code event} was handled by a vim key of the session list. */
