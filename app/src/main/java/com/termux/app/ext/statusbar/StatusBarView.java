@@ -6,6 +6,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -24,6 +25,7 @@ import com.termux.R;
 import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.view.ViewUtils;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -76,6 +78,8 @@ public class StatusBarView extends LinearLayout {
     }
 
     @NonNull private final Map<String, SegmentViews> mSegmentViews = new LinkedHashMap<>();
+    /** The resolved colors of the configured segment colors, by color property value. */
+    @NonNull private final Map<String, Integer> mSegmentColorCache = new HashMap<>();
 
     @Nullable private StatusBarConfig mConfig;
     private int mForegroundColor = 0xffffffff;
@@ -115,6 +119,12 @@ public class StatusBarView extends LinearLayout {
                           @Nullable OnSegmentClickListener listener) {
         mConfig = config;
         mForegroundColor = foregroundColor;
+
+        mSegmentColorCache.clear();
+        for (StatusBarConfig.Segment segment : config.segments) {
+            cacheSegmentColor(segment.color);
+            cacheSegmentColor(segment.warnColor);
+        }
 
         removeAllViews();
         mSegmentViews.clear();
@@ -167,8 +177,11 @@ public class StatusBarView extends LinearLayout {
         SegmentViews segmentViews = mSegmentViews.get(segmentId);
         if (segmentViews == null || segmentViews.text == null) return;
 
-        segmentViews.text.setText(text);
-        segmentViews.text.setTextColor(color);
+        CharSequence currentText = segmentViews.text.getText();
+        if (color == segmentViews.text.getCurrentTextColor() && TextUtils.equals(currentText, text)) return;
+
+        if (!TextUtils.equals(currentText, text)) segmentViews.text.setText(text);
+        if (color != segmentViews.text.getCurrentTextColor()) segmentViews.text.setTextColor(color);
     }
 
     /** Add a sample to the chart of the segment {@code segmentId}. */
@@ -218,11 +231,20 @@ public class StatusBarView extends LinearLayout {
      *         true, then the warning color is returned if it is set.
      */
     public int getSegmentColor(@NonNull StatusBarConfig.Segment segment, int defaultColor, boolean isWarning) {
-        if (isWarning && !segment.warnColor.isEmpty())
-            return ColorResolver.resolve(segment.warnColor, ColorResolver.THEME_FOREGROUND);
-        if (!segment.color.isEmpty())
-            return ColorResolver.resolve(segment.color, ColorResolver.THEME_FOREGROUND);
+        if (isWarning && !segment.warnColor.isEmpty()) return resolveSegmentColor(segment.warnColor);
+        if (!segment.color.isEmpty()) return resolveSegmentColor(segment.color);
         return defaultColor;
+    }
+
+    private void cacheSegmentColor(@NonNull String color) {
+        if (color.isEmpty() || mSegmentColorCache.containsKey(color)) return;
+        mSegmentColorCache.put(color, ColorResolver.resolve(color, ColorResolver.THEME_FOREGROUND));
+    }
+
+    private int resolveSegmentColor(@NonNull String color) {
+        Integer cached = mSegmentColorCache.get(color);
+        if (cached != null) return cached;
+        return ColorResolver.resolve(color, ColorResolver.THEME_FOREGROUND);
     }
 
     @NonNull

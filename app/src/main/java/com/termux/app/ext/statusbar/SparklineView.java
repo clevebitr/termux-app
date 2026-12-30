@@ -88,9 +88,13 @@ public class SparklineView extends View {
     /** Set the range of the values that are drawn. If {@code maxValue} is not greater than
      * {@code minValue}, then the range is computed from the samples. */
     public void setRange(float minValue, float maxValue) {
+        boolean autoScale = maxValue <= minValue;
+        float resolvedMax = Math.max(minValue + 1, maxValue);
+        if (mMinValue == minValue && mAutoScale == autoScale && mMaxValue == resolvedMax) return;
+
         mMinValue = minValue;
-        mAutoScale = maxValue <= minValue;
-        mMaxValue = Math.max(minValue + 1, maxValue);
+        mAutoScale = autoScale;
+        mMaxValue = resolvedMax;
         invalidate();
     }
 
