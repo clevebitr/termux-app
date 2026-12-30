@@ -18,7 +18,9 @@ import androidx.preference.PreferenceGroupAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import com.termux.R;
+import com.termux.app.fragments.settings.ResettablePreferenceDataStore;
 import com.termux.shared.logger.Logger;
 
 /**
@@ -112,7 +114,10 @@ public final class PreferenceResetUtils {
         if (!preference.isPersistent()) return false;
 
         String key = preference.getKey();
-        return key != null && !key.isEmpty();
+        if (key == null || key.isEmpty()) return false;
+
+        PreferenceDataStore dataStore = preference.getPreferenceDataStore();
+        return dataStore == null || dataStore instanceof ResettablePreferenceDataStore;
     }
 
     private static void confirmReset(@NonNull PreferenceFragmentCompat fragment, @NonNull Preference preference) {
@@ -139,11 +144,14 @@ public final class PreferenceResetUtils {
         Logger.logDebug(LOG_TAG, "Resetting the preference \"" + key + "\" to its default value");
 
         PreferenceDataStore dataStore = preference.getPreferenceDataStore();
-        if (dataStore instanceof TermuxPropertyPreferenceDataStore) {
-            ((TermuxPropertyPreferenceDataStore) dataStore).resetToDefault(key);
-        } else {
+        if (dataStore instanceof ResettablePreferenceDataStore) {
+            if (!((ResettablePreferenceDataStore) dataStore).resetToDefault(key)) return;
+        } else if (dataStore == null) {
             SharedPreferences sharedPreferences = preference.getSharedPreferences();
-            if (sharedPreferences != null) sharedPreferences.edit().remove(key).apply();
+            if (sharedPreferences == null) return;
+            sharedPreferences.edit().remove(key).apply();
+        } else {
+            return;
         }
 
         // The screen already holds the values that were read when it was created, so it is recreated to

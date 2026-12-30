@@ -5,6 +5,7 @@ import android.os.Bundle;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
@@ -17,6 +18,7 @@ import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxShellIntegration;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 @Keep
 public class TerminalViewPreferencesFragment extends PreferenceFragmentCompat {
@@ -141,6 +143,18 @@ class TerminalViewPreferencesDataStore extends TermuxPropertyPreferenceDataStore
         }
 
         return super.getBoolean(key, defValue);
+    }
+
+    @Override
+    public boolean resetToDefault(@Nullable String key) {
+        if (key == null) return false;
+        if (KEY_TERMINAL_MARGIN_ADJUSTMENT.equals(key)) {
+            if (mPreferences == null) return false;
+            mPreferences.setTerminalMarginAdjustment(
+                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_MARGIN_ADJUSTMENT);
+            return true;
+        }
+        return super.resetToDefault(key);
     }
 
     /** @return The `session-switch-animation` property value that shows or hides the animation. */

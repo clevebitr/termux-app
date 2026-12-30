@@ -14,9 +14,11 @@ import androidx.preference.PreferenceManager;
 
 import com.termux.R;
 import com.termux.app.fragments.settings.PreferenceAccentUtils;
+import com.termux.app.fragments.settings.ResettablePreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsSearchNavigation;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 @Keep
 public class DebuggingPreferencesFragment extends PreferenceFragmentCompat {
@@ -72,7 +74,7 @@ public class DebuggingPreferencesFragment extends PreferenceFragmentCompat {
 
 }
 
-class DebuggingPreferencesDataStore extends PreferenceDataStore {
+class DebuggingPreferencesDataStore extends PreferenceDataStore implements ResettablePreferenceDataStore {
 
     private final Context mContext;
     private final TermuxAppSharedPreferences mPreferences;
@@ -155,6 +157,30 @@ class DebuggingPreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.arePluginErrorNotificationsEnabled(false);
             case "crash_report_notifications_enabled":
                 return mPreferences.areCrashReportNotificationsEnabled(false);
+            default:
+                return false;
+        }
+    }
+
+    @Override
+    public boolean resetToDefault(@Nullable String key) {
+        if (mPreferences == null || key == null) return false;
+        switch (key) {
+            case TermuxPreferenceConstants.TERMUX_APP.KEY_LOG_LEVEL:
+                mPreferences.setLogLevel(mContext, Logger.DEFAULT_LOG_LEVEL);
+                return true;
+            case TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_VIEW_KEY_LOGGING_ENABLED:
+                mPreferences.setTerminalViewKeyLoggingEnabled(
+                    TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERMINAL_VIEW_KEY_LOGGING_ENABLED);
+                return true;
+            case TermuxPreferenceConstants.TERMUX_APP.KEY_PLUGIN_ERROR_NOTIFICATIONS_ENABLED:
+                mPreferences.setPluginErrorNotificationsEnabled(
+                    TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_PLUGIN_ERROR_NOTIFICATIONS_ENABLED);
+                return true;
+            case TermuxPreferenceConstants.TERMUX_APP.KEY_CRASH_REPORT_NOTIFICATIONS_ENABLED:
+                mPreferences.setCrashReportNotificationsEnabled(
+                    TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_CRASH_REPORT_NOTIFICATIONS_ENABLED);
+                return true;
             default:
                 return false;
         }

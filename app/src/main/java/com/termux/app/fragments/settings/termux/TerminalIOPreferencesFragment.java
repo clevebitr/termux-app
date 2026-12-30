@@ -4,14 +4,17 @@ import android.content.Context;
 import android.os.Bundle;
 
 import androidx.annotation.Keep;
+import androidx.annotation.Nullable;
 import androidx.preference.PreferenceDataStore;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 
 import com.termux.R;
 import com.termux.app.fragments.settings.PreferenceAccentUtils;
+import com.termux.app.fragments.settings.ResettablePreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsSearchNavigation;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 @Keep
 public class TerminalIOPreferencesFragment extends PreferenceFragmentCompat {
@@ -35,7 +38,7 @@ public class TerminalIOPreferencesFragment extends PreferenceFragmentCompat {
 
 }
 
-class TerminalIOPreferencesDataStore extends PreferenceDataStore {
+class TerminalIOPreferencesDataStore extends PreferenceDataStore implements ResettablePreferenceDataStore {
 
     private final Context mContext;
     private final TermuxAppSharedPreferences mPreferences;
@@ -82,6 +85,23 @@ class TerminalIOPreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.isSoftKeyboardEnabled();
             case "soft_keyboard_enabled_only_if_no_hardware":
                 return mPreferences.isSoftKeyboardEnabledOnlyIfNoHardware();
+            default:
+                return false;
+        }
+    }
+
+    @Override
+    public boolean resetToDefault(@Nullable String key) {
+        if (mPreferences == null || key == null) return false;
+        switch (key) {
+            case TermuxPreferenceConstants.TERMUX_APP.KEY_SOFT_KEYBOARD_ENABLED:
+                mPreferences.setSoftKeyboardEnabled(
+                    TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_KEY_SOFT_KEYBOARD_ENABLED);
+                return true;
+            case TermuxPreferenceConstants.TERMUX_APP.KEY_SOFT_KEYBOARD_ENABLED_ONLY_IF_NO_HARDWARE:
+                mPreferences.setSoftKeyboardEnabledOnlyIfNoHardware(
+                    TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_KEY_SOFT_KEYBOARD_ENABLED_ONLY_IF_NO_HARDWARE);
+                return true;
             default:
                 return false;
         }

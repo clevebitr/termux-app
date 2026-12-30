@@ -8,6 +8,7 @@ import androidx.preference.PreferenceDataStore;
 
 import com.termux.app.TermuxActivity;
 import com.termux.app.core.config.ConfigRepository;
+import com.termux.app.fragments.settings.ResettablePreferenceDataStore;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 
@@ -27,7 +28,7 @@ import java.util.Set;
  * A change made by the user is applied to the running termux app immediately, without having to
  * restart the app. The preference key must be equal to the property key.
  */
-public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
+public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore implements ResettablePreferenceDataStore {
 
     private static TermuxPropertyPreferenceDataStore sSharedInstance;
     private static TermuxPropertyPreferenceDataStore sSharedRecreateActivityInstance;
@@ -230,22 +231,24 @@ public class TermuxPropertyPreferenceDataStore extends PreferenceDataStore {
      * Reset the {@code key} property to its default value by commenting it out in the `termux.properties`
      * file, since a property that is not set makes the app use its default value.
      */
-    public void resetToDefault(@Nullable String key) {
-        if (key == null) return;
-        setTermuxPropertyValue(key, null);
+    @Override
+    public boolean resetToDefault(@Nullable String key) {
+        if (key == null) return false;
+        return setTermuxPropertyValue(key, null);
     }
 
     /**
      * Set the value of the property in the properties file and apply the changes to the running termux app,
      * so that they take effect immediately, without having to restart the app.
      */
-    protected void setTermuxPropertyValue(String key, @Nullable String value) {
-        if (key == null) return;
-        if (!TermuxSharedProperties.setTermuxPropertyValue(mContext, key, value)) return;
+    protected boolean setTermuxPropertyValue(String key, @Nullable String value) {
+        if (key == null) return false;
+        if (!TermuxSharedProperties.setTermuxPropertyValue(mContext, key, value)) return false;
 
         // ConfigRepository reloads the shared properties too, before building the new snapshot.
         ConfigRepository.get().reload();
         TermuxActivity.updateTermuxActivityStyling(mContext, mRecreateActivity);
+        return true;
     }
 
 }
