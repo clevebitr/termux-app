@@ -1,5 +1,7 @@
 package com.termux.app.ext.drawer;
 
+import android.os.SystemClock;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -31,10 +33,10 @@ public final class SessionDetails {
     /**
      * How long the details of a process are cached, since they are read from {@code /proc} on the main
      * thread whenever a row of the sessions drawer is bound, which happens for every session every time
-     * the drawer is opened or the session list changes. The values are small and change slowly, so a short
-     * cache keeps the drawer smooth without showing stale details for long.
+     * the drawer is opened or the session list changes. The values are small and change slowly, so a cache
+     * of a few seconds keeps the drawer smooth without showing stale details for long.
      */
-    private static final long CACHE_TTL_MILLIS = 2000;
+    private static final long CACHE_TTL_MILLIS = 5000;
 
     /** The cached details of a process, keyed by its pid. */
     private static final Map<Integer, CachedDetails> CACHE = new HashMap<>();
@@ -58,7 +60,7 @@ public final class SessionDetails {
         if (pid <= 0) return null;
 
         CachedDetails details = getCachedDetails(pid);
-        long now = System.currentTimeMillis();
+        long now = SystemClock.uptimeMillis();
         if (details != null && now - details.processNameCachedAtMillis <= CACHE_TTL_MILLIS)
             return details.processName;
 
@@ -127,7 +129,7 @@ public final class SessionDetails {
         if (pid <= 0) return null;
 
         CachedDetails details = getCachedDetails(pid);
-        long now = System.currentTimeMillis();
+        long now = SystemClock.uptimeMillis();
         if (details != null && now - details.workingDirectoryCachedAtMillis <= CACHE_TTL_MILLIS)
             return details.workingDirectory;
 
@@ -257,11 +259,15 @@ public final class SessionDetails {
     @Nullable
     private static String readProcessFile(int pid, @NonNull String fileName) {
         File file = new File(processFilePath(pid, fileName));
-        if (!file.isFile() && !file.exists()) return null;
 
         try (InputStream inputStream = new FileInputStream(file)) {
             byte[] buffer = new byte[PROCESS_FILE_MAX_READ_SIZE];
-            int length = inputStream.read(buffer);
+            int length = 0;
+            while (length < buffer.length) {
+                int read = inputStream.read(buffer, length, buffer.length - length);
+                if (read <= 0) break;
+                length += read;
+            }
             if (length <= 0) return null;
             return new String(buffer, 0, length, StandardCharsets.UTF_8);
         } catch (Exception e) {
