@@ -2,6 +2,7 @@ package com.termux.app.fragments.settings;
 
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 
 import androidx.annotation.NonNull;
 import androidx.preference.PreferenceFragmentCompat;
@@ -25,7 +26,6 @@ import com.termux.app.keyboard.NavigationKeymap;
 public final class SettingsKeyboardNavigation {
 
     private static final int PAGE_STEP_ROWS = 8;
-    private static final int MAX_FOCUS_STEPS = 200;
 
     private SettingsKeyboardNavigation() {
     }
@@ -49,12 +49,12 @@ public final class SettingsKeyboardNavigation {
                 case NavigationKeymap.ID_LIST_UP:
                     return moveFocus(list, View.FOCUS_UP, 1);
                 case NavigationKeymap.ID_LIST_TOP:
-                    list.scrollToPosition(0);
-                    return moveFocus(list, View.FOCUS_UP, MAX_FOCUS_STEPS);
+                    focusEdge(list, 0, true);
+                    return true;
                 case NavigationKeymap.ID_LIST_BOTTOM:
-                    list.scrollToPosition(Math.max(0, list.getAdapter() != null
-                        ? list.getAdapter().getItemCount() - 1 : 0));
-                    return moveFocus(list, View.FOCUS_DOWN, MAX_FOCUS_STEPS);
+                    focusEdge(list, Math.max(0, list.getAdapter() != null
+                        ? list.getAdapter().getItemCount() - 1 : 0), false);
+                    return true;
                 case NavigationKeymap.ID_LIST_PAGE_DOWN:
                     return moveFocus(list, View.FOCUS_DOWN, PAGE_STEP_ROWS);
                 case NavigationKeymap.ID_LIST_PAGE_UP:
@@ -65,6 +65,28 @@ public final class SettingsKeyboardNavigation {
                     return fragment.getParentFragmentManager().popBackStackImmediate();
                 default:
                     return false;
+            }
+        });
+    }
+
+    /**
+     * Scroll to {@code position} and focus its row once the list has been laid out.
+     *
+     * @param fromTop Whether the row is the first one, which decides the fallback child when the row is not
+     *                laid out yet.
+     */
+    private static void focusEdge(@NonNull RecyclerView list, final int position, final boolean fromTop) {
+        list.scrollToPosition(position);
+        list.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                list.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                RecyclerView.LayoutManager layoutManager = list.getLayoutManager();
+                View target = layoutManager != null ? layoutManager.findViewByPosition(position) : null;
+                if (target == null) {
+                    target = fromTop ? list.getChildAt(0) : list.getChildAt(list.getChildCount() - 1);
+                }
+                if (target != null) target.requestFocus();
             }
         });
     }

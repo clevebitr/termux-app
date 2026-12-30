@@ -7,6 +7,8 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.Observer;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
@@ -142,9 +144,15 @@ public final class SettingsSearchNavigation {
             return;
         }
 
-        fragment.getViewLifecycleOwnerLiveData().observe(fragment, owner -> {
-            if (fragment.getView() != null) action.run();
-        });
+        Observer<LifecycleOwner> observer = new Observer<LifecycleOwner>() {
+            @Override
+            public void onChanged(LifecycleOwner owner) {
+                if (fragment.getView() == null) return;
+                fragment.getViewLifecycleOwnerLiveData().removeObserver(this);
+                action.run();
+            }
+        };
+        fragment.getViewLifecycleOwnerLiveData().observe(fragment, observer);
     }
 
     private static void highlightTitle(@NonNull PreferenceFragmentCompat fragment, @NonNull Preference preference) {

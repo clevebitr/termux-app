@@ -66,8 +66,9 @@ public final class PreferenceAccentUtils {
         Context context = fragment.getContext();
         if (context == null) return;
 
-        tintCategoryTitles(fragment.getPreferenceScreen(), getAccentColor(context));
-        runWhenListCreated(fragment);
+        int accentColor = getAccentColor(context);
+        tintCategoryTitles(fragment.getPreferenceScreen(), accentColor);
+        runWhenListCreated(fragment, accentColor);
     }
 
     /** @return The accent color of the current color scheme, which is read from the `colors.properties` file. */
@@ -125,24 +126,24 @@ public final class PreferenceAccentUtils {
     }
 
     /** Tint the rows of the list once it exists, and every row that is attached to it afterwards. */
-    private static void runWhenListCreated(@NonNull PreferenceFragmentCompat fragment) {
+    private static void runWhenListCreated(@NonNull PreferenceFragmentCompat fragment, int accentColor) {
         RecyclerView list = fragment.getListView();
         if (list != null) {
-            setUpList(fragment, list);
+            setUpList(fragment, list, accentColor);
             return;
         }
 
-        // The view of the fragment is created after its preferences, so wait for it once.
+        // The view of the fragment is created after its preferences, and it is recreated when the user
+        // navigates back to the page, so each new list has to get the tint listener and the key listener.
         fragment.getViewLifecycleOwnerLiveData().observe(fragment, owner -> {
             RecyclerView createdList = fragment.getListView();
-            if (createdList != null) setUpList(fragment, createdList);
+            if (createdList != null) setUpList(fragment, createdList, accentColor);
         });
     }
 
-    private static void setUpList(@NonNull PreferenceFragmentCompat fragment, @NonNull RecyclerView list) {
+    private static void setUpList(@NonNull PreferenceFragmentCompat fragment, @NonNull RecyclerView list,
+                                  int accentColor) {
         if (list == null || fragment.getContext() == null) return;
-
-        final int accentColor = getAccentColor(fragment.requireContext());
 
         list.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
             @Override

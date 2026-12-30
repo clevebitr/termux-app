@@ -57,7 +57,8 @@ public final class PreferenceResetUtils {
             return;
         }
 
-        // The view of the fragment is created after its preferences, so wait for it once.
+        // The view of the fragment is created after its preferences, and it is recreated when the user
+        // navigates back to the page, so each new list has to get the long press listener installed.
         fragment.getViewLifecycleOwnerLiveData().observe(fragment, owner -> {
             RecyclerView createdRecyclerView = (RecyclerView) fragment.getListView();
             if (createdRecyclerView != null) install(fragment, createdRecyclerView);
