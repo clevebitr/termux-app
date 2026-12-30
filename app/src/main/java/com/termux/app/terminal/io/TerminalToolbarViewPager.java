@@ -137,6 +137,9 @@ public class TerminalToolbarViewPager {
 
         @Override
         public void onPageSelected(int position) {
+            // The height of the toolbar and the panel indicator follow the shown panel.
+            mActivity.onTerminalToolbarPageSelected(position);
+
             if (position < mActivity.getTermuxTerminalExtraKeys().getExtraKeysPanelCount()) {
                 mActivity.getTerminalView().requestFocus();
             } else {

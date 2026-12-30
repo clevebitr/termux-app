@@ -252,7 +252,11 @@ public final class TerminalSearchController {
         mTextInput.removeCallbacks(mApplyQueryRunnable);
         mTextInput.setText(null);
         mTextInput.requestFocus();
-        KeyboardUtils.showSoftKeyboard(mActivity, mTextInput);
+        // A hardware keyboard types into the field directly, while a raised soft keyboard lets the input method take
+        // Tab and the movement keys, so the soft keyboard is only raised when the screen is the input device. The
+        // state is read here instead of when the bar is set up, since the keyboard may have been connected since.
+        if (!KeyboardUtils.isHardKeyboardConnected(mActivity))
+            KeyboardUtils.showSoftKeyboard(mActivity, mTextInput);
         updateResults();
     }
 

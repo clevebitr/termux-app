@@ -17,6 +17,14 @@ public final class PropertyKeys {
     }
 
     /**
+     * Whether the height of the terminal toolbar follows the number of the rows of the shown extra keys panel,
+     * so that a panel with fewer rows than another one does not leave empty rows below its keys. Default `true`;
+     * set it to `false` to keep the height of the tallest panel, which keeps the number of the terminal rows
+     * stable while the panels are swiped. See {@code TermuxActivity.setTerminalToolbarHeightForPage}.
+     */
+    public static final String EXTRA_KEYS_PANELS_FIT_ROWS = "extra-keys-panels-fit-rows";
+
+    /**
      * The shortcuts of the commands of the command palette, as `id=shortcut` entries separated by commas,
      * like `search=Ctrl+Alt+F,palette=Ctrl+Shift+P`. An entry with an empty shortcut, like `search=`,
      * removes the shortcut of that command. See {@code CommandShortcuts}.
@@ -29,6 +37,19 @@ public final class PropertyKeys {
      * like `search=`, removes that binding. See {@code NavigationKeymap}.
      */
     public static final String KEYBOARD_NAVIGATION_KEYS = "keyboard-navigation-keys";
+
+    /**
+     * Whether the behaviours that only make sense with a mouse follow the presence of a pointing device, as the
+     * `mouse-adaptive-input` property, default `false`:
+     *
+     * - `touch-drag-sends-mouse-drag` and `mouse-hover-sends-mouse-motion` only take effect while a mouse, a relative
+     *   pointer (`SOURCE_MOUSE_RELATIVE`) or a touchpad (`SOURCE_TOUCHPAD`) is connected.
+     *
+     * Both properties keep their own values, so this property only narrows them. Unplugging the device does not need a
+     * reload: the check is made per event through {@code TermuxActivity.isPointerDeviceConnected()}. See
+     * {@code PointerDevices}.
+     */
+    public static final String MOUSE_ADAPTIVE_INPUT = "mouse-adaptive-input";
 
     /**
      * The thickness of the bar of the sessions drawer handle in dp, which the settings page shows as

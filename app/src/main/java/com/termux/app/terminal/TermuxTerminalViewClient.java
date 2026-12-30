@@ -26,6 +26,9 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.termux.R;
 import com.termux.app.ForkInfo;
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.config.ConfigRepository;
+import com.termux.app.core.config.ConfigSnapshot;
+import com.termux.app.core.config.PropertyKeys;
 import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.ext.host.ExtensionHost;
 import com.termux.app.ext.volumekeys.VolumeKeyActions;
@@ -99,6 +102,13 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     private boolean mTerminalCursorBlinkerStateAlreadySet;
 
     private List<KeyboardShortcut> mSessionShortcuts;
+
+    /**
+     * Whether the pointer dependent behaviours follow the presence of a mouse, which is the `mouse-adaptive-input`
+     * property. Cached until the properties are reloaded, since the getters are called for every scroll and hover
+     * event of the terminal view.
+     */
+    private boolean mMouseAdaptiveInput;
 
     private static final String LOG_TAG = "TermuxTerminalViewClient";
 
@@ -181,6 +191,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     public void onReloadProperties() {
         setSessionShortcuts();
+
+        // The pointer dependent behaviours only follow a connected mouse when this property is enabled; the value is
+        // cached here since the getters run for every scroll and hover event.
+        ConfigSnapshot snapshot = ConfigRepository.get().current();
+        mMouseAdaptiveInput = snapshot.getBoolean(PropertyKeys.MOUSE_ADAPTIVE_INPUT, false);
 
         // Restart the input connection so that the IME reloads the input attributes returned by
         // TerminalView.onCreateInputConnection(), since properties like gboard-cjk-workaround may have changed.
@@ -348,14 +363,27 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         return imeCompatibilityModeEnabled ? TEXT_EDITOR_INPUT_TYPE : defaultInputType;
     }
 
+    /**
+     * 目的 — 判断鼠标类行为此刻是否生效，使 `mouse-adaptive-input` 能按指针设备的存在与否统一控制它们。
+     *
+     * <p>行为 — 属性本身关闭时直接返回假；属性开启时，只有接有鼠标、相对指针或触控板才返回属性值。缓存的是
+     * 开关而不是设备状态，因此插拔指针设备无需重新读属性。</p>
+     *
+     * <p>约束 — 只允许用于「为鼠标服务」的行为（手指拖拽上报、悬停上报），不要用它决定与鼠标无关的开关。</p>
+     */
+    private boolean isPointerDependentBehaviourEnabled(boolean configured) {
+        if (!configured) return false;
+        return !mMouseAdaptiveInput || mActivity.isPointerDeviceConnected();
+    }
+
     @Override
     public boolean shouldTouchDragSendMouseDrag() {
-        return mActivity.getProperties().shouldTouchDragSendMouseDrag();
+        return isPointerDependentBehaviourEnabled(mActivity.getProperties().shouldTouchDragSendMouseDrag());
     }
 
     @Override
     public boolean shouldSendMouseHoverMotion() {
-        return mActivity.getProperties().shouldSendMouseHoverMotion();
+        return isPointerDependentBehaviourEnabled(mActivity.getProperties().shouldSendMouseHoverMotion());
     }
 
     @Override

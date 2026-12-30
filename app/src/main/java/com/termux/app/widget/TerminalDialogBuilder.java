@@ -260,8 +260,9 @@ public final class TerminalDialogBuilder {
             view.setMinHeight(TerminalDialogStyles.dialogButtonHeightPx(mContext));
             view.setPadding(TerminalDialogStyles.dp(mContext, 16), TerminalDialogStyles.dp(mContext, 8),
                 TerminalDialogStyles.dp(mContext, 16), TerminalDialogStyles.dp(mContext, 8));
-            view.setBackground(TerminalDialogStyles.createRowBackground(mContext, mStyle.accentColor));
-            // A focused footer button is a single line and reacts to the confirm keys like a button.
+            view.setBackground(TerminalDialogStyles.createFocusableButtonBackground(mContext, mStyle.accentColor));
+            // A focused footer button is a single line, part of the focus order and reacts to the confirm keys
+            // like a button, so that Tab reaches it from the body of the dialog.
             view.setSingleLine(true);
             view.setFocusable(true);
             view.setClickable(true);

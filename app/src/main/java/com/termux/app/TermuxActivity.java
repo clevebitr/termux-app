@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -77,11 +78,13 @@ import com.termux.app.ext.statusbar.StatusBarExtension;
 import com.termux.app.keyboard.KeyboardNavigationController;
 import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.terminal.KeyboardCompatLog;
+import com.termux.app.terminal.PointerDevices;
 import com.termux.app.terminal.SessionSwitchAnimator;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalFrame;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
+import com.termux.app.terminal.io.ExtraKeysPanelIndicatorView;
 import com.termux.app.terminal.io.FullScreenWorkAround;
 import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
@@ -285,6 +288,13 @@ public final class TermuxActivity extends AppCompatActivity
     private boolean mHardwareKeyboardAttached;
 
     /**
+     * Whether a mouse, a relative pointer or a touchpad is connected as of the last input device change. Read by
+     * {@link TermuxTerminalViewClient} when the `mouse-adaptive-input` property is enabled, so that the pointer
+     * dependent behaviours only take effect while a pointer is present.
+     */
+    private boolean mPointerDeviceConnected;
+
+    /**
      * Whether the soft keyboard is visible as of the last layout pass, which decides whether the terminal is
      * presented to the IME as a text editor or as an untyped editor. See
      * {@link TermuxTerminalViewClient#getInputType(int)}.
@@ -390,6 +400,11 @@ public final class TermuxActivity extends AppCompatActivity
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
 
+    /** The preferences file that remembers the hints that were already shown, so that they are shown once. */
+    private static final String PREFS_UI_HINTS = "termux-ui-hints";
+    /** Whether the hint about swiping the extra keys panels was already shown. */
+    private static final String PREF_EXTRA_KEYS_PANELS_HINT_SHOWN = "extra_keys_panels_hint_shown";
+
     /** The keys of the state of the split screen, which is restored after the activity was recreated. */
     private static final String ARG_SPLIT_SCREEN_ENABLED = "split_screen_enabled";
     private static final String ARG_SPLIT_SCREEN_ORIENTATION = "split_screen_orientation";
@@ -472,6 +487,8 @@ public final class TermuxActivity extends AppCompatActivity
 
         mShellCommandHost = new ShellCommandHost(this);
         mTerminalActionRunner = new TerminalActionRunner(this);
+
+        mExtraKeysPanelIndicator = findViewById(R.id.terminal_toolbar_panel_indicator);
 
         setTerminalToolbarView(savedInstanceState);
 
@@ -1688,6 +1705,7 @@ public final class TermuxActivity extends AppCompatActivity
      */
     private void registerHardwareKeyboardWatcher() {
         mHardwareKeyboardAttached = KeyboardUtils.isHardKeyboardConnected(this);
+        updatePointerDeviceState();
 
         InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
         if (inputManager == null) return;
@@ -1696,16 +1714,19 @@ public final class TermuxActivity extends AppCompatActivity
             @Override
             public void onInputDeviceAdded(int deviceId) {
                 updateHardwareKeyboardState();
+                updatePointerDeviceState();
             }
 
             @Override
             public void onInputDeviceRemoved(int deviceId) {
                 updateHardwareKeyboardState();
+                updatePointerDeviceState();
             }
 
             @Override
             public void onInputDeviceChanged(int deviceId) {
                 updateHardwareKeyboardState();
+                updatePointerDeviceState();
             }
         };
         inputManager.registerInputDeviceListener(mInputDeviceListener, null);
@@ -1735,6 +1756,25 @@ public final class TermuxActivity extends AppCompatActivity
         }
 
         updateImePassthroughState();
+    }
+
+    /**
+     * 目的 — 让与指针设备相关的行为（`mouse-adaptive-input`）能知道自己此刻该不该生效。
+     *
+     * <p>行为 — 在注册输入设备监听时以及每次设备增减时重算，判断逻辑见 {@link PointerDevices}；不缓存到属性
+     * 里，也不改变终端视图的任何状态，因此拔掉鼠标后下一次手势/悬停事件就会用新值。</p>
+     */
+    private void updatePointerDeviceState() {
+        mPointerDeviceConnected = PointerDevices.isPointerDeviceConnected(
+            PointerDevices.getInputManager(this));
+    }
+
+    /**
+     * @return Whether a mouse, a relative pointer or a touchpad is connected as of the last input device change.
+     *         Only meaningful while the `mouse-adaptive-input` property is enabled.
+     */
+    public boolean isPointerDeviceConnected() {
+        return mPointerDeviceConnected;
     }
 
     /**
@@ -1980,6 +2020,8 @@ public final class TermuxActivity extends AppCompatActivity
 
         terminalToolbarViewPager.setAdapter(new TerminalToolbarViewPager.PageAdapter(this, savedTextInput));
         terminalToolbarViewPager.addOnPageChangeListener(new TerminalToolbarViewPager.OnPageChangeListener(this, terminalToolbarViewPager));
+        updateExtraKeysPanelIndicator(false);
+        maybeShowExtraKeysPanelsHint();
     }
 
     /**
@@ -2000,17 +2042,117 @@ public final class TermuxActivity extends AppCompatActivity
         // The current page may not exist anymore if the number of the panels decreased.
         if (terminalToolbarViewPager.getCurrentItem() >= adapter.getCount())
             terminalToolbarViewPager.setCurrentItem(adapter.getCount() - 1, false);
+
+        // The number of the panels changed, so the number of the dots and the height of the page must follow.
+        setTerminalToolbarHeightForPage(terminalToolbarViewPager.getCurrentItem());
+        updateExtraKeysPanelIndicator(false);
     }
 
     private void setTerminalToolbarHeight() {
         final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
         if (terminalToolbarViewPager == null) return;
 
+        setTerminalToolbarHeightForPage(terminalToolbarViewPager.getCurrentItem());
+    }
+
+    /**
+     * 目的 — 让工具栏高度跟随当前页的行数，避免只有两行的面板在按最大行数算出的高度里留出空白。
+     *
+     * <p>行为 — 按当前页对应面板的行数设置高度；当前页为文本输入页、面板数不足或
+     * `extra-keys-panels-fit-rows` 为 `false` 时，回退到所有面板中的最大行数，即此前的行为。行高仍是
+     * {@link #mTerminalToolbarDefaultHeight} 乘以 `terminal-toolbar-height` 的倍率。</p>
+     *
+     * <p>约束 — 高度变化会改变终端可视区域并触发一次 `SIGWINCH`，因此同一属性可关闭自适应以换取滑动时
+     * 行列数稳定；本方法只在高度确实变化时重新设置布局参数。</p>
+     */
+    public void setTerminalToolbarHeightForPage(int page) {
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null || mTermuxTerminalExtraKeys == null) return;
+
+        int rows = mTermuxTerminalExtraKeys.getExtraKeysPanelsMaxRows();
+        int panelCount = mTermuxTerminalExtraKeys.getExtraKeysPanelCount();
+        if (shouldFitExtraKeysPanelRows() && page >= 0 && page < panelCount) {
+            rows = mTermuxTerminalExtraKeys.getExtraKeysPanelRowCount(page);
+        }
+
         ViewGroup.LayoutParams layoutParams = terminalToolbarViewPager.getLayoutParams();
-        layoutParams.height = Math.round(mTerminalToolbarDefaultHeight *
-            mTermuxTerminalExtraKeys.getExtraKeysPanelsMaxRows() *
+        int height = Math.round(mTerminalToolbarDefaultHeight * rows *
             mProperties.getTerminalToolbarHeightScaleFactor());
+        if (layoutParams.height == height) return;
+
+        layoutParams.height = height;
         terminalToolbarViewPager.setLayoutParams(layoutParams);
+    }
+
+    /**
+     * @return Whether the height of the toolbar follows the number of the rows of the shown panel, which is the
+     *         `extra-keys-panels-fit-rows` property, default {@code true}.
+     */
+    private boolean shouldFitExtraKeysPanelRows() {
+        return ConfigRepository.get().current().getBoolean(PropertyKeys.EXTRA_KEYS_PANELS_FIT_ROWS, true);
+    }
+
+    /**
+     * Called when the toolbar shows another page, so that the height and the panel indicator follow it. The update is
+     * posted, since a page change is also dispatched while the pager lays out its children, where a new height of the
+     * pager itself would be ignored.
+     */
+    public void onTerminalToolbarPageSelected(int page) {
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null) return;
+
+        terminalToolbarViewPager.post(() -> {
+            setTerminalToolbarHeightForPage(page);
+            updateExtraKeysPanelIndicator(true);
+        });
+    }
+
+    /**
+     * 目的 — 同步面板指示的圆点状态，并在页面切换后短暂显示它，使指示不常驻、静止时既不挡终端也不占按键。
+     *
+     * <p>行为 — 总是同步圆点的数量与当前页；面板数不大于 1、当前页是文本输入页或工具栏隐藏时立即隐藏，
+     * 否则仅在 {@code flash} 为真时淡入，并在 1.2 秒后淡出。</p>
+     */
+    private void updateExtraKeysPanelIndicator(boolean flash) {
+        if (mExtraKeysPanelIndicator == null || mTermuxTerminalExtraKeys == null) return;
+
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null) return;
+
+        int panelCount = mTermuxTerminalExtraKeys.getExtraKeysPanelCount();
+        int page = terminalToolbarViewPager.getCurrentItem();
+        mExtraKeysPanelIndicator.setPanels(panelCount, page);
+
+        boolean visible = terminalToolbarViewPager.getVisibility() == View.VISIBLE
+            && panelCount > 1 && page < panelCount;
+        if (!visible) {
+            mExtraKeysPanelIndicator.hideNow();
+        } else if (flash) {
+            mExtraKeysPanelIndicator.flash();
+        }
+    }
+
+    /**
+     * 目的 — 多面板不是默认配置，圆点又只在切换后短暂出现，因此首次遇到多面板时提示一次滑动切换，避免用户
+     * 根本不知道还有第二页按键。
+     *
+     * <p>行为 — 面板数大于 1 且工具栏可见时，如果 `termux-ui-hints` 中尚未记录已提示，则弹出一次 toast 并记录；
+     * 记录是持久化的，因此只提示一次。</p>
+     *
+     * <p>约束 — 工具栏整体隐藏或只有一个面板时不提示，也不写记录，等下次创建时再判定。</p>
+     */
+    private void maybeShowExtraKeysPanelsHint() {
+        if (mTermuxTerminalExtraKeys == null) return;
+        if (mTermuxTerminalExtraKeys.getExtraKeysPanelCount() <= 1) return;
+
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager == null || terminalToolbarViewPager.getVisibility() != View.VISIBLE) return;
+
+        SharedPreferences preferences = getSharedPreferences(PREFS_UI_HINTS, MODE_PRIVATE);
+        if (preferences.getBoolean(PREF_EXTRA_KEYS_PANELS_HINT_SHOWN, false)) return;
+        preferences.edit().putBoolean(PREF_EXTRA_KEYS_PANELS_HINT_SHOWN, true).apply();
+
+        Logger.showToast(this, getString(R.string.msg_extra_keys_panels_hint), true);
     }
 
     public void toggleTerminalToolbar() {
@@ -2037,6 +2179,7 @@ public final class TermuxActivity extends AppCompatActivity
             // Focus the text input view if just revealed.
             findViewById(R.id.terminal_toolbar_text_input).requestFocus();
         }
+        updateExtraKeysPanelIndicator(false);
     }
 
     /**
@@ -2306,6 +2449,12 @@ public final class TermuxActivity extends AppCompatActivity
 
     /** The text color applied to the extra keys view buttons and the terminal toolbar text input view. */
     private int mExtraKeysTextColor = ExtraKeysView.DEFAULT_BUTTON_TEXT_COLOR;
+    /**
+     * The dots that show which extra keys panel is shown, or {@code null} if the layout has no indicator. The
+     * view is decoration only, the panels themselves are created by {@link TerminalToolbarViewPager}.
+     */
+    @Nullable
+    private ExtraKeysPanelIndicatorView mExtraKeysPanelIndicator;
 
     /** Get the {@link ExtraKeysView} of each extra keys panel that is currently created, if any. */
     public List<ExtraKeysView> getExtraKeysViews() {
@@ -2372,6 +2521,11 @@ public final class TermuxActivity extends AppCompatActivity
         // The text color is also used by the terminal toolbar text input view, whose text color is
         // hardcoded to white in the layout and would not be visible if the toolbar background is light.
         mExtraKeysTextColor = textColor;
+
+        // The panel indicator uses the colors of the extra keys text, so that it follows the color scheme and the
+        // `extra-keys-foreground` and `extra-keys-active-foreground` properties like the buttons do.
+        if (mExtraKeysPanelIndicator != null)
+            mExtraKeysPanelIndicator.setColors(textColor, activeTextColor);
 
         extraKeysView.setButtonColors(textColor, activeTextColor, backgroundColor, activeBackgroundColor);
         extraKeysView.setButtonTileColors(tileBackgroundColor, tileActiveBackgroundColor);

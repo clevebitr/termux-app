@@ -67,6 +67,7 @@
 
     <string name="msg_enabling_terminal_toolbar">Enabling Terminal Toolbar</string>
     <string name="msg_disabling_terminal_toolbar">Disabling Terminal Toolbar</string>
+    <string name="msg_extra_keys_panels_hint">Swipe the extra keys row to switch panels</string>
 
 
 
@@ -583,6 +584,14 @@
                     the history file after every command, so it is kept when the app is closed, and the
                     sessions that are open at the same time share it. It is applied to the bash sessions
                     when they are started, so open a new session and restart the running ones. (Default)</string>
+
+                <!-- Mouse Adaptive Input -->
+                <string name="termux_terminal_view_mouse_adaptive_input_title">Adapt to Pointer Devices</string>
+                <string name="termux_terminal_view_mouse_adaptive_input_off">The touch drag and hover
+                    properties keep their own values, whether a pointer is connected or not. (Default)</string>
+                <string name="termux_terminal_view_mouse_adaptive_input_on">Touch drags are reported as mouse
+                    drags, and mouse movement without a pressed button is reported, only while a mouse, a
+                    trackpad or another pointer is connected. Without a pointer a touch drag scrolls.</string>
 
                 <!-- Keep Scroll Position on Output -->
                 <string name="termux_terminal_view_keep_scroll_position_title">Keep Scroll Position while Output Arrives</string>

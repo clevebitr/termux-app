@@ -20,11 +20,11 @@
 | --- | --- | --- | --- |
 | 1 | 输入法兼容模式、硬件键盘直通、键盘诊断日志 | `gboard-cjk-workaround`、`keyboard-compat-log` | 关 |
 | 2 | 虚拟键盘配色、激活高亮、按键块背景、上滑提示 | `extra-keys-*`、`extra-keys-tile-background`、`extra-keys-popup-hints` | 配色跟随配色方案；按键块与上滑提示开启 |
-| 3 | 多面板虚拟键盘、软键盘隐藏时收起、新增特殊键 | `extra-keys-panels`、`hide-extra-keys-when-soft-keyboard-hidden` | 单面板；不收起 |
+| 3 | 多面板虚拟键盘、面板指示、软键盘隐藏时收起、新增特殊键 | `extra-keys-panels`、`extra-keys-panels-fit-rows`、`hide-extra-keys-when-soft-keyboard-hidden` | 单面板；高度跟随当前面板；不收起 |
 | 4 | 音量键自定义动作 | `volume-up-action`、`volume-down-action` 及长按与序列属性 | 上游行为 |
 | 5 | 全应用跟随配色方案、外观与按键行为设置页 | `night-mode`、`fullscreen`、`extra-keys-style`、`back-key`、`mouse-tap-shows-keyboard` 等 | 夜间模式跟随系统 |
 | 6 | 会话抽屉外观、概要、把手与开合方式 | `drawer-open-mode`、`drawer-handle-*` | 把手与边缘滑动并存 |
-| 7 | 左右滑动切换会话、切换动画、手指拖拽上报、鼠标交互 | `switch-session-on-swipe`、`session-switch-animation`、`touch-drag-sends-mouse-drag`、`mouse-hover-sends-mouse-motion`、`mouse-right-click` | 滑切与动画开启，其余关闭 |
+| 7 | 左右滑动切换会话、切换动画、手指拖拽上报、鼠标交互 | `switch-session-on-swipe`、`session-switch-animation`、`touch-drag-sends-mouse-drag`、`mouse-hover-sends-mouse-motion`、`mouse-adaptive-input`、`mouse-right-click` | 滑切与动画开启；指针自适应关闭 |
 | 8 | 分屏 | 长按菜单与 `SPLIT_*` 键 | 默认不启用 |
 | 9 | 终端内搜索 | 无 | 按需打开 |
 | 10 | 命令面板、终端菜单、选择工具栏、命令快捷键 | `terminal-menu-items`、`selection-toolbar-items`、`command-shortcuts` | 13 项动作；复制、粘贴、更多；六条快捷键 |
@@ -146,8 +146,8 @@ extra-keys-popup-hints=false
 
 ### 3.1 多面板（`extra-keys-panels`）
 
-按键行可由多个面板组成，面板之间与文本输入页之间以左右滑动切换。不设置该属性时仍按 `extra-keys`
-作为单面板处理。
+按键行可由多个面板组成，面板之间与文本输入页之间以左右滑动切换：在按键行上向左滑进入下一个面板，
+向右滑回到上一个面板，滑到文本输入页即回到文本输入。不设置该属性时仍按 `extra-keys` 作为单面板处理。
 
 ```properties
 extra-keys-panels=[ \
@@ -156,9 +156,29 @@ extra-keys-panels=[ \
 ]
 ```
 
-工具栏高度取所有面板中的最大行数；配色、`extra-keys-style` 与 `extra-keys-text-all-caps` 对所有面板生效。
-取值不是「矩阵的数组」时回退到 `extra-keys` 的单面板。`extra-keys` 与 `extra-keys-style` 的修改在
-`termux-reload-settings` 后立即生效。
+取值不是「矩阵的数组」时回退到 `extra-keys` 的单面板。
+
+**面板指示**：面板数大于 1 时，切换面板后会在按键行正上方的右上角短暂显示与面板数相同的圆点，当前
+面板的圆点高亮、其余半透明，约 1.2 秒后淡出，因此静止时不占任何像素、也不遮挡终端或按键。首次遇到
+多面板配置时另有一次「左右滑动按键行可切换面板」的提示，只提示一次（记在应用的 `termux-ui-hints` 偏好中）。
+圆点颜色取自 `extra-keys-foreground`（未选中的圆点）与 `extra-keys-active-foreground`（当前面板的
+圆点），与按键文字同一来源，因此跟随配色方案与 §2.1 的属性覆盖；圆点不拦截触摸、不进入焦点顺序，也不
+参与终端行列数计算，滑到文本输入页或按键行隐藏时立即消失。
+
+**工具栏高度**：默认按当前面板的行数设置，行数较少的面板不再在按键下方留空（`extra-keys-panels-fit-rows`）。
+
+```properties
+extra-keys-panels-fit-rows=false
+```
+
+高度变化会缩小或放大终端可视区域并向程序发送一次 `SIGWINCH`，在全屏 TUI 中可能触发重绘；需要滑动时
+行列数稳定时把该属性设为 `false`，此时高度取所有面板中的最大行数，即此前版本的行为。行高仍是
+`terminal-toolbar-height` 的倍率。
+
+**样式**：配色、`extra-keys-style`、`extra-keys-text-all-caps`、`extra-keys-tile-background` 与
+`extra-keys-popup-hints` 对所有面板生效，面板之间不单独设置样式。`extra-keys`、`extra-keys-panels` 与
+`extra-keys-style` 的修改在 `termux-reload-settings` 后立即生效，面板数与行数的变化会同时更新圆点数量与
+工具栏高度。
 
 ### 3.2 软键盘隐藏时收起按键行（`hide-extra-keys-when-soft-keyboard-hidden`）
 
@@ -265,6 +285,9 @@ Activity，会话与终端内容不受影响。
 
 ## 6. 会话抽屉
 
+会话抽屉是本 fork 的会话入口，作为核心扩展实现，在「设置 → 扩展」中不可禁用；`drawer-*` 与其它的外观
+属性仍可自由调整。
+
 ### 6.1 外观与概要
 
 抽屉配色取自当前配色方案（`background`、`foreground` 与调色板 `color4`），当前会话左侧显示强调色竖条；
@@ -366,6 +389,22 @@ mouse-right-click=auto     # auto（默认）/ forward / palette
 程序请求 `DECSET 1004` 后，应用获得或失去焦点时向终端发送 `CSI I` 或 `CSI O`；切换会话与程序开启该模式
 时同步当前焦点状态。该行为由程序请求触发，无对应属性。
 
+### 7.8 鼠标特性跟随指针设备（`mouse-adaptive-input`）
+
+```properties
+mouse-adaptive-input=true
+```
+
+开启后，§7.3 的「手指拖拽上报为鼠标拖拽」与 §7.5 的「鼠标悬停上报」只在接有指针设备时生效；指针设备指
+`SOURCE_MOUSE`、相对指针（`SOURCE_MOUSE_RELATIVE`，蓝牙与 USB 接收器常见）与触控板（`SOURCE_TOUCHPAD`），
+手写笔不算。未连接指针设备时两项行为一律关闭，手指拖拽恢复为滚轮滚动。
+
+两项原属性仍然是各自的开关：本属性只做「缩小」而不做「打开」，因此悬停仍需把 `mouse-hover-sends-mouse-motion`
+设为 `true` 才会在本属性开启时生效。插拔鼠标不需要重载配置，设备增减由输入设备监听触发重算，下一次手势或
+悬停事件即用新值。
+
+该属性默关闭（保持两项属性原有语义）；设置 → 终端视图 → 「按指针设备自适应」提供同一个开关。
+
 ---
 
 ## 8. 分屏
@@ -414,10 +453,24 @@ mouse-right-click=auto     # auto（默认）/ forward / palette
 | 终端菜单 | 在 `terminal-menu-items` 中加入 `command-palette` |
 | 虚拟键盘 | 在 `extra-keys` 中加入 `F12` |
 
-面板按标题、分组或快捷键过滤，回车执行首个可用项；面板打开期间按下列出的快捷键可直接执行对应命令。
-`Tab`/`Shift+Tab` 在过滤框与列表间切换焦点，列表内用 `j`/`k`、`gg`/`G`、`Ctrl+d`/`Ctrl+u` 移动、
-回车执行、`Esc` 关闭；关闭后焦点归还终端并收起软键盘。过滤框有焦点时只匹配带修饰键的快捷键，
-单键快捷键不会截获查询文字。
+面板按标题、分组或快捷键过滤，全部键盘操作都不必关闭面板：
+
+| 按键 | 行为 |
+| --- | --- |
+| 直接输入 | 过滤框保持焦点，输入的字符始终进入查询 |
+| `↑`、`↓` | 在过滤框中上下移动选中项，不离开过滤框 |
+| `PageUp`、`PageDown` | 按一屏（8 项）移动选中项 |
+| `Home`、`End` | 跳到首项、末项 |
+| `Enter` | 执行选中项；选中项不可用时执行第一个可用项 |
+| `Tab` | 焦点交给列表，此后可用 `j`/`k`、`gg`/`G`、`Ctrl+d`/`Ctrl+u`、`Enter`、`Esc` |
+| `Shift+Tab`、列表内 `Tab` | 焦点回到过滤框 |
+| `Esc` | 关闭面板 |
+
+选中项以强调色填充并描边，即使窗口仍处于触摸模式也可见。面板打开期间按下列表中列出的快捷键可直接执行
+对应命令。接有硬件键盘时不自动弹出软键盘，因此 `Tab` 与方向键直接由面板处理；软键盘可见期间按键归输入法
+所有，需先收起软键盘（见 §1.2）。
+
+关闭面板后焦点归还终端并收起软键盘。过滤框有焦点时只匹配带修饰键的快捷键，单键快捷键不会截获查询文字。
 
 ### 10.2 终端动作列表（`terminal-menu-items`）
 
@@ -480,7 +533,7 @@ command-shortcuts=command-palette=Ctrl+Shift+P,search=Ctrl+Alt+F,toggle-keyboard
 | 界面 | 按键 |
 | --- | --- |
 | 会话抽屉 | `j`/`k` 上下、`gg`/`G` 首尾、`Ctrl+d`/`Ctrl+u` 翻页、`Enter` 打开、`d` 关闭会话、`r` 重命名、`Esc` 关闭抽屉 |
-| 命令面板 | `Tab` 在过滤框与列表间切换焦点，列表内 `j`/`k`、`gg`/`G`、`Enter` 执行、`Esc` 关闭 |
+| 命令面板 | `Tab` 在过滤框与列表间切换焦点；过滤框内 `↑`/`↓`、`PageUp`/`PageDown`、`Home`/`End` 移动选中项，`Enter` 执行选中项，`Esc` 关闭；列表内 `j`/`k`、`gg`/`G`、`Enter` 执行、`Esc` 关闭 |
 | 最近通知 | `j`/`k`、`gg`/`G`、`Enter` 打开、`Esc` 关闭 |
 | 设置页 | `j`/`k` 移动焦点、`gg`/`G` 首尾、`Enter` 点击当前项、`Esc` 返回 |
 
@@ -732,7 +785,8 @@ notification-accent-info-color=
   `SharedPreferences` 的项则删除对应键。属性不存在时应用回退到默认值。
 - **扩展管理**：设置 → 扩展列出本构建包含的扩展，可逐项启用或禁用。禁用被其他扩展依赖的扩展时，应用
   先说明连带范围并要求确认。禁用后该扩展的设置项与搜索条目隐藏，功能页只显示停用说明，已安装到
-  `$PREFIX/bin` 的脚本保留。当前登记的扩展为「备份与恢复」，默认启用。
+  `$PREFIX/bin` 的脚本保留。「备份与恢复」等可选扩展默认启用；核心扩展（`builtin.vt` 与 `drawer`）
+  显示为「核心功能，不可禁用」，开关置灰，因为关掉它们会直接拿掉会话入口或终端本身的能力。
 
 ---
 
