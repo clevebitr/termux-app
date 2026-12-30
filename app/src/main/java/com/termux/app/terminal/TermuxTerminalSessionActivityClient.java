@@ -72,6 +72,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @Nullable
     private SessionSwitchAnimator mSessionSwitchAnimator;
 
+    /** The list view and the runnable of the delayed scroll to the current session, or {@code null}. */
+    @Nullable
+    private ListView mScrollToSessionListView;
+    @Nullable
+    private Runnable mScrollToSessionRunnable;
+    private int mScrollToSessionPosition;
+
     private static final String LOG_TAG = "TermuxTerminalSessionActivityClient";
 
     public TermuxTerminalSessionActivityClient(TermuxActivity activity) {
@@ -144,6 +151,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // Bell is not played in background anyways
         // Related: https://stackoverflow.com/a/28708351/14686958
         releaseBellSoundPool();
+    }
+
+    /** Remove the pending delayed callbacks when the activity is destroyed. */
+    public void onDestroy() {
+        removePendingScrollToSession();
     }
 
     /**
@@ -730,6 +742,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (termuxSession != null)
                 setCurrentSession(termuxSession.getTerminalSession());
         }
+
+        // The session was removed from the service, so no pane may keep showing it, like the hidden
+        // secondary pane of a split screen that is not the active one.
+        mActivity.detachTerminalPaneSession(finishedSession);
     }
 
     public void termuxSessionListNotifyUpdated() {
@@ -747,8 +763,27 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (termuxSessionsListView == null) return;
 
         termuxSessionsListView.setItemChecked(indexOfSession, true);
+        // Remove the previous delayed scroll, so that rapid session switches do not accumulate callbacks and
+        // the pending one can be cleaned up when the activity is destroyed.
+        removePendingScrollToSession();
+        mScrollToSessionListView = termuxSessionsListView;
+        mScrollToSessionPosition = indexOfSession;
+        mScrollToSessionRunnable = () -> {
+            ListView listView = mScrollToSessionListView;
+            if (listView != null) listView.smoothScrollToPosition(mScrollToSessionPosition);
+            mScrollToSessionListView = null;
+            mScrollToSessionRunnable = null;
+        };
         // Delay is necessary otherwise sometimes scroll to newly added session does not happen
-        termuxSessionsListView.postDelayed(() -> termuxSessionsListView.smoothScrollToPosition(indexOfSession), 1000);
+        termuxSessionsListView.postDelayed(mScrollToSessionRunnable, 1000);
+    }
+
+    /** Remove the delayed scroll to the current session, if it is still pending. */
+    private void removePendingScrollToSession() {
+        if (mScrollToSessionListView != null && mScrollToSessionRunnable != null)
+            mScrollToSessionListView.removeCallbacks(mScrollToSessionRunnable);
+        mScrollToSessionListView = null;
+        mScrollToSessionRunnable = null;
     }
 
 

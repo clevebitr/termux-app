@@ -660,6 +660,9 @@ public final class TermuxActivity extends AppCompatActivity
             mExtensionManager = null;
         }
 
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.onDestroy();
+
         if (mTermuxService != null) {
             // Do not leave service and session clients with references to activity.
             mTermuxService.unsetTermuxTerminalSessionClient();
@@ -856,11 +859,6 @@ public final class TermuxActivity extends AppCompatActivity
     private boolean reloadProperties() {
         ConfigSnapshot configSnapshot = ConfigRepository.get().reload();
 
-        // The fork specific properties, like the `drawer-*`, `status-bar-*`, `notification-*`, `terminal-menu-*`
-        // and `volume-*` ones, are not part of the properties that the shared library parses, so the extensions
-        // that own them are told to reload their configuration from the refreshed snapshot here.
-        if (mExtensionManager != null) mExtensionManager.onReload();
-
         // The shortcuts of the palette and the behaviour of the secondary mouse button belong to the host
         // rather than to an extension, so they are read here, which is the single place every reload goes through.
         mCommandShortcuts = CommandShortcuts.parseSnapshot(configSnapshot);
@@ -870,6 +868,13 @@ public final class TermuxActivity extends AppCompatActivity
             configSnapshot.getString(PropertyKeys.SESSION_SWITCH_ANIMATION, null));
         mKeyboardCompatLog = configSnapshot.getBoolean(PropertyKeys.KEYBOARD_COMPAT_LOG, false);
         applySecondaryButtonBehaviour();
+
+        // The extensions are notified only after the snapshot and the navigation keymap were refreshed, so
+        // that they read the new configuration and the new key bindings, and only once per reload event.
+        // The fork specific properties, like the `drawer-*`, `status-bar-*`, `notification-*`, `terminal-menu-*`
+        // and `volume-*` ones, are not part of the properties that the shared library parses, so the extensions
+        // that own them reload them from the refreshed snapshot here.
+        if (mExtensionManager != null) mExtensionManager.onReload();
 
         for (TermuxTerminalViewClient viewClient : mPanes.getViewClients()) {
             if (viewClient != null) viewClient.onReloadProperties();
@@ -1059,6 +1064,7 @@ public final class TermuxActivity extends AppCompatActivity
                 splitScreen.updateLayout();
                 setActiveTerminalPane(0);
                 splitScreen.updatePaneActiveStates(mPanes.getActiveIndex());
+                clearFinishedSecondaryPaneSession();
             }
             return;
         }
@@ -1069,6 +1075,7 @@ public final class TermuxActivity extends AppCompatActivity
             return;
         }
 
+        clearFinishedSecondaryPaneSession();
         TerminalSession primarySession = mPanes.getView(0).getCurrentSession();
         TerminalSession secondarySession = mPanes.getView(1).getCurrentSession();
         if (secondarySession == null || secondarySession == primarySession || !secondarySession.isRunning()) {
@@ -1190,6 +1197,37 @@ public final class TermuxActivity extends AppCompatActivity
     }
 
     /**
+     * Detach the session of the secondary pane when it is no longer running or no longer managed by the
+     * service, so that closing or disabling the split screen does not leave a removed session bound to the
+     * hidden pane. A running session stays bound, since closing the split screen does not stop it.
+     */
+    public void clearFinishedSecondaryPaneSession() {
+        TerminalView secondaryView = mPanes.getView(1);
+        if (secondaryView == null) return;
+
+        TerminalSession session = secondaryView.getCurrentSession();
+        if (session == null) return;
+
+        TermuxService service = getTermuxService();
+        if (service != null && session.isRunning() && service.getIndexOfSession(session) >= 0) return;
+
+        detachTerminalPaneSession(session);
+    }
+
+    /**
+     * Remove {@code session} from every pane that still shows it, so that a session removed from the
+     * service is no longer bound to a terminal view, like the secondary pane of a split screen.
+     */
+    public void detachTerminalPaneSession(@NonNull TerminalSession session) {
+        for (int i = 0; i < mPanes.getPaneCount(); i++) {
+            TerminalView terminalView = mPanes.getView(i);
+            if (terminalView == null || terminalView.getCurrentSession() != session) continue;
+            if (session.getEmulator() != null) session.getEmulator().setWindowFocused(false);
+            terminalView.attachSession(null);
+        }
+    }
+
+    /**
      * Swap the sessions of the two panes, so that the session that was shown in the inactive pane is
      * shown in the active one. This is used when the user selects the session of the other pane from
      * the sessions drawer, since a session cannot be attached to two terminal views at the same time,
@@ -1206,6 +1244,15 @@ public final class TermuxActivity extends AppCompatActivity
 
         if (inactiveSession != null) activeView.attachSession(inactiveSession);
         if (activeSession != null) inactiveView.attachSession(activeSession);
+
+        // The active pane now shows the other session, so the window focus report is moved with it:
+        // only the session of the active pane may report having window focus.
+        if (inactiveSession != null && activeSession != inactiveSession) {
+            if (activeSession != null && activeSession.getEmulator() != null)
+                activeSession.getEmulator().setWindowFocused(false);
+            if (inactiveSession.getEmulator() != null)
+                inactiveSession.getEmulator().setWindowFocused(isWindowFocused());
+        }
 
         // The active pane now shows a different session, which has not been redrawn while it was
         // shown in the inactive pane. Redraw the inactive pane, which also gets the other session.
@@ -2231,10 +2278,6 @@ public final class TermuxActivity extends AppCompatActivity
      * changed.
      */
     public void updateExtraKeysViewColors() {
-        // The status bar follows the colors of the color scheme as well, which is why the extensions are told
-        // that the configuration changed.
-        if (mExtensionManager != null) mExtensionManager.onReload();
-
         for (ExtraKeysView extraKeysView : mExtraKeysViews) {
             setExtraKeysViewColors(extraKeysView);
 
