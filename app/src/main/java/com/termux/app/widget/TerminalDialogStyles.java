@@ -125,18 +125,34 @@ public final class TerminalDialogStyles {
 
     /**
      * @return The background of a row of a dialog, which highlights it with the accent color while it is
-     *         pressed, instead of a ripple, so that the rows look like part of a rounded dialog.
+     *         pressed, focused or selected, instead of a ripple, so that the rows look like part of a rounded
+     *         dialog. The states are ordered so that a pressed row wins over a focused or selected one, and the
+     *         keyboard focus is visible with the outline and the light fill of the focus state.
      */
     @NonNull
     public static StateListDrawable createRowBackground(@NonNull Context context, int accentColor, int cornerRadiusDp) {
         StateListDrawable background = new StateListDrawable();
+        int cornerRadiusPx = dp(context, cornerRadiusDp);
 
         GradientDrawable pressed = new GradientDrawable();
         pressed.setShape(GradientDrawable.RECTANGLE);
-        pressed.setCornerRadius(dp(context, cornerRadiusDp));
+        pressed.setCornerRadius(cornerRadiusPx);
         pressed.setColor(ColorResolver.scaleAlpha(accentColor, 0.30f));
-
         background.addState(new int[]{android.R.attr.state_pressed}, pressed);
+
+        GradientDrawable focused = new GradientDrawable();
+        focused.setShape(GradientDrawable.RECTANGLE);
+        focused.setCornerRadius(cornerRadiusPx);
+        focused.setColor(ColorResolver.scaleAlpha(accentColor, 0.16f));
+        focused.setStroke(dp(context, 2), accentColor);
+        background.addState(new int[]{android.R.attr.state_focused}, focused);
+
+        GradientDrawable selected = new GradientDrawable();
+        selected.setShape(GradientDrawable.RECTANGLE);
+        selected.setCornerRadius(cornerRadiusPx);
+        selected.setColor(ColorResolver.scaleAlpha(accentColor, 0.30f));
+        background.addState(new int[]{android.R.attr.state_selected}, selected);
+
         background.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
 
         return background;

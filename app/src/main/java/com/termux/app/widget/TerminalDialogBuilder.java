@@ -74,11 +74,14 @@ public final class TerminalDialogBuilder {
     private View mContent;
     @Nullable
     private android.app.Dialog mDialog;
+    @Nullable
+    private Runnable mOnDismissListener;
 
     /** Whether the content is wrapped in a scroll container, which a caller with its own list turns off. */
     private boolean mScrollable = true;
 
     private boolean mShown;
+    private boolean mDismissNotified;
 
     private TerminalDialogBuilder(@NonNull Context context, @NonNull Style style) {
         mContext = context;
@@ -126,6 +129,16 @@ public final class TerminalDialogBuilder {
         return this;
     }
 
+    /**
+     * Set the runnable that is run once after the dialog is dismissed, so that a caller can give the focus and
+     * the input method state back to the terminal, or clear the state that it bound while the dialog was open.
+     */
+    @NonNull
+    public TerminalDialogBuilder setOnDismissListener(@Nullable Runnable onDismiss) {
+        mOnDismissListener = onDismiss;
+        return this;
+    }
+
     /** Build and show the dialog. */
     @NonNull
     public android.app.Dialog show() {
@@ -163,6 +176,13 @@ public final class TerminalDialogBuilder {
             if (event.getAction() != KeyEvent.ACTION_DOWN || keyCode != KeyEvent.KEYCODE_ESCAPE) return false;
             dismissedDialog.dismiss();
             return true;
+        });
+        // A dialog can be dismissed by a button, by Escape, by a row that runs a command or by its caller, so
+        // the cleanup of the caller is attached to the dialog itself to run once for every path.
+        dialog.setOnDismissListener(dismissedDialog -> {
+            if (mDismissNotified) return;
+            mDismissNotified = true;
+            if (mOnDismissListener != null) mOnDismissListener.run();
         });
 
         dialog.show();
@@ -240,6 +260,17 @@ public final class TerminalDialogBuilder {
             view.setPadding(TerminalDialogStyles.dp(mContext, 16), TerminalDialogStyles.dp(mContext, 8),
                 TerminalDialogStyles.dp(mContext, 16), TerminalDialogStyles.dp(mContext, 8));
             view.setBackground(TerminalDialogStyles.createRowBackground(mContext, mStyle.accentColor));
+            // A focused footer button is a single line and reacts to the confirm keys like a button.
+            view.setSingleLine(true);
+            view.setFocusable(true);
+            view.setClickable(true);
+            view.setOnKeyListener((buttonView, keyCode, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_UP) return false;
+                if (keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_DPAD_CENTER
+                    && keyCode != KeyEvent.KEYCODE_SPACE) return false;
+                buttonView.performClick();
+                return true;
+            });
             if (button.onClick != null) {
                 view.setOnClickListener(v -> button.onClick.run());
             } else {

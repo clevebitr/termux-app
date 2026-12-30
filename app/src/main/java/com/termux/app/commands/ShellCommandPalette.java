@@ -31,8 +31,10 @@ import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
+import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TextStyle;
+import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,6 +118,7 @@ public final class ShellCommandPalette {
         final CommandAdapter adapter = new CommandAdapter(activity, filtered, foreground, accent);
         list.setAdapter(adapter);
         list.setFocusable(true);
+        list.setFocusableInTouchMode(true);
 
         NavigationKeymap keymap = activity instanceof TermuxActivity
             ? ((TermuxActivity) activity).getNavigationKeymap() : NavigationKeymap.defaults();
@@ -127,6 +130,7 @@ public final class ShellCommandPalette {
         final Dialog dialog = TerminalDialogBuilder.create(activity, style)
             .setContent(content)
             .setScrollable(false)
+            .setOnDismissListener(() -> restoreTerminalFocus(activity))
             .show();
 
         Runnable executeFirst = () -> {
@@ -173,6 +177,12 @@ public final class ShellCommandPalette {
         // the key from the terminal is harmless. The search field holds the focus, so the listener is installed on
         // it and on the list instead of on the dialog.
         View.OnKeyListener shortcutListener = (view, keyCode, event) -> {
+            // A shortcut without a modifier would take the characters that the user wants to type into the
+            // filter, so while the filter has the focus only a modified shortcut is matched.
+            boolean listFocused = view == list;
+            boolean modified = event.isCtrlPressed() || event.isAltPressed() || event.isShiftPressed();
+            if (!listFocused && !modified) return false;
+
             for (ShellCommand command : filtered) {
                 if (!command.enabled) continue;
                 if (!ShellCommandShortcut.matches(command.shortcut, event)) continue;
@@ -182,14 +192,10 @@ public final class ShellCommandPalette {
             }
             return false;
         };
-        // Tab moves the focus between the filter and the list, so that the vim keys of the list cannot swallow
-        // the text that the user wants to type into the filter.
+        // Tab and Shift+Tab move the focus between the filter and the list, so that the vim keys of the list
+        // cannot swallow the text that the user wants to type into the filter.
         View.OnKeyListener vimListener = (view, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-            if (keyCode == KeyEvent.KEYCODE_TAB) {
-                input.requestFocus();
-                return true;
-            }
 
             String id = listMatcher.onKeyEvent(event);
             if (id == null) return false;
@@ -227,15 +233,34 @@ public final class ShellCommandPalette {
             }
         };
 
-        input.setOnKeyListener((view, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_TAB) {
-                list.requestFocus();
-                return true;
+        View.OnKeyListener filterListener = (view, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                    dialog.dismiss();
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_TAB) {
+                    list.requestFocus();
+                    return true;
+                }
             }
             return shortcutListener.onKey(view, keyCode, event);
-        });
-        list.setOnKeyListener((view, keyCode, event) ->
-            vimListener.onKey(view, keyCode, event) || shortcutListener.onKey(view, keyCode, event));
+        };
+        View.OnKeyListener listListener = (view, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                    dialog.dismiss();
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_TAB) {
+                    input.requestFocus();
+                    return true;
+                }
+            }
+            return vimListener.onKey(view, keyCode, event) || shortcutListener.onKey(view, keyCode, event);
+        };
+        input.setOnKeyListener(filterListener);
+        list.setOnKeyListener(listListener);
 
         input.requestFocus();
         if (dialog.getWindow() != null) {
@@ -244,6 +269,15 @@ public final class ShellCommandPalette {
         }
         InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    /** Return the focus and hide the soft keyboard of the palette after it closes. */
+    private static void restoreTerminalFocus(@NonNull Activity activity) {
+        if (!(activity instanceof TermuxActivity)) return;
+        TerminalView terminalView = ((TermuxActivity) activity).getTerminalView();
+        if (terminalView == null) return;
+        terminalView.requestFocus();
+        KeyboardUtils.hideSoftKeyboard(activity, terminalView);
     }
 
     /** @return The text color of the palette, which is the foreground color of the color scheme. */

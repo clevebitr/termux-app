@@ -13,8 +13,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import com.termux.app.TermuxActivity;
 import com.termux.app.core.theme.ColorResolver;
+import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 
 /**
  * 目的 — 提供与终端配色一致的单行文本输入对话框，用于重命名会话与新建命名会话。
@@ -75,7 +78,8 @@ public final class TerminalTextInputDialog {
 
         TerminalDialogBuilder builder = TerminalDialogBuilder.create(activity, style)
             .setTitle(activity.getString(titleText))
-            .setContent(layout);
+            .setContent(layout)
+            .setOnDismissListener(() -> restoreTerminalFocus(activity));
 
         // The dialog does not exist before it is shown, so the confirm action reaches it through this holder.
         final Dialog[] dialogHolder = new Dialog[1];
@@ -98,6 +102,15 @@ public final class TerminalTextInputDialog {
             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
 
         input.requestFocus();
+    }
+
+    /** Return the focus and the input method state to the terminal after the dialog closes. */
+    private static void restoreTerminalFocus(@NonNull Activity activity) {
+        if (!(activity instanceof TermuxActivity)) return;
+        TerminalView terminalView = ((TermuxActivity) activity).getTerminalView();
+        if (terminalView == null) return;
+        terminalView.requestFocus();
+        KeyboardUtils.hideSoftKeyboard(activity, terminalView);
     }
 
     /** @return The text color of the dialog, which is the foreground color of the color scheme. */

@@ -2,6 +2,7 @@ package com.termux.app.ext.notifications;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.Rect;
 import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
@@ -12,12 +13,15 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
+import com.termux.app.TermuxActivity;
 import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
+import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalNotification;
+import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -66,6 +70,8 @@ public final class RecentNotificationsDialog {
 
         LinearLayout list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
+        list.setFocusable(true);
+        list.setFocusableInTouchMode(true);
         int padding = TerminalDialogStyles.dp(context, LIST_PADDING_DP);
         list.setPadding(padding, padding, padding, padding);
 
@@ -86,6 +92,9 @@ public final class RecentNotificationsDialog {
         final List<View> rows = new ArrayList<>();
         for (RecentNotifications.Entry entry : entries) {
             View row = createRow(context, config, entry, foreground, accent);
+            // The background carries the selected and pressed states of the row, so the selection change
+            // only toggles the state of the affected rows.
+            row.setBackground(TerminalDialogStyles.createRowBackground(context, accent));
             row.setOnClickListener(v -> {
                 if (dialogHolder[0] != null) dialogHolder[0].dismiss();
                 listener.onRecentNotificationSelected(entry);
@@ -95,7 +104,7 @@ public final class RecentNotificationsDialog {
             rows.add(row);
         }
 
-        installKeyboardNavigation(context, list, rows, accent, dialogHolder);
+        installKeyboardNavigation(list, rows, dialogHolder);
 
         // The corner radius of the notifications is the one of the cards over the terminal, while the window
         // of the dialog always uses the radius of a dialog, so that it matches the other dialogs of the app.
@@ -104,7 +113,8 @@ public final class RecentNotificationsDialog {
 
         TerminalDialogBuilder builder = TerminalDialogBuilder.create(context, style)
             .setTitle(context.getString(R.string.notification_history_title))
-            .setContent(list);
+            .setContent(list)
+            .setOnDismissListener(() -> restoreTerminalFocus(context));
 
         if (!entries.isEmpty()) {
             builder.addButton(context.getString(R.string.notification_history_clear), () -> {
@@ -122,29 +132,22 @@ public final class RecentNotificationsDialog {
      * Let the list be navigated with the vim keys: j/k move the selection, gg/G jump to the ends, Enter opens
      * the selected notification and Esc closes the dialog.
      */
-    private static void installKeyboardNavigation(@NonNull Context context, @NonNull LinearLayout list,
-                                                  @NonNull List<View> rows, int accent,
+    private static void installKeyboardNavigation(@NonNull LinearLayout list,
+                                                  @NonNull List<View> rows,
                                                   @NonNull Dialog[] dialogHolder) {
         if (rows.isEmpty()) return;
 
-        list.setFocusable(true);
-        list.setFocusableInTouchMode(true);
         NavigationKeymap.Matcher matcher = new NavigationKeymap.Matcher(
             NavigationKeymap.parseSnapshot(ConfigRepository.get().current()), NavigationKeymap.listIds());
 
-        int[] selected = {0};
-        Runnable updateSelection = () -> {
-            for (int index = 0; index < rows.size(); index++) {
-                View row = rows.get(index);
-                boolean isSelected = index == selected[0];
-                row.setBackground(TerminalDialogStyles.createRowBackground(context,
-                    isSelected ? accent : ColorResolver.scaleAlpha(accent, 0.45f)));
-                row.setAlpha(isSelected ? 1f : 0.7f);
-            }
-            View row = rows.get(selected[0]);
-            row.requestRectangleOnScreen(new android.graphics.Rect(0, 0, row.getWidth(), row.getHeight()));
-        };
-        updateSelection.run();
+        final int[] selected = {0};
+        // The rows are created once with their background, so a selection change only toggles the state of the
+        // two affected rows instead of rebuilding the background of every row on each key press.
+        for (int index = 0; index < rows.size(); index++) {
+            setRowSelected(rows.get(index), index == selected[0]);
+        }
+        // A single rect is reused for all scrolling requests, so key navigation does not allocate on each press.
+        final Rect visibleRect = new Rect();
 
         list.setOnKeyListener((view, keyCode, event) -> {
             if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
@@ -153,41 +156,63 @@ public final class RecentNotificationsDialog {
             if (id == null) return false;
 
             int last = rows.size() - 1;
-            boolean selectionChanged = true;
+            int oldPosition = selected[0];
+            int newPosition = oldPosition;
             switch (id) {
                 case NavigationKeymap.ID_LIST_DOWN:
-                    selected[0] = Math.min(last, selected[0] + 1);
+                    newPosition = Math.min(last, oldPosition + 1);
                     break;
                 case NavigationKeymap.ID_LIST_UP:
-                    selected[0] = Math.max(0, selected[0] - 1);
+                    newPosition = Math.max(0, oldPosition - 1);
                     break;
                 case NavigationKeymap.ID_LIST_TOP:
-                    selected[0] = 0;
+                    newPosition = 0;
                     break;
                 case NavigationKeymap.ID_LIST_BOTTOM:
-                    selected[0] = last;
+                    newPosition = last;
                     break;
                 case NavigationKeymap.ID_LIST_PAGE_DOWN:
-                    selected[0] = Math.min(last, selected[0] + 8);
+                    newPosition = Math.min(last, oldPosition + 8);
                     break;
                 case NavigationKeymap.ID_LIST_PAGE_UP:
-                    selected[0] = Math.max(0, selected[0] - 8);
+                    newPosition = Math.max(0, oldPosition - 8);
                     break;
                 case NavigationKeymap.ID_LIST_OPEN:
-                    rows.get(selected[0]).performClick();
-                    selectionChanged = false;
-                    break;
+                    rows.get(oldPosition).performClick();
+                    return true;
                 case NavigationKeymap.ID_LIST_BACK:
                     if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-                    selectionChanged = false;
-                    break;
+                    return true;
                 default:
                     return false;
             }
 
-            if (selectionChanged) updateSelection.run();
+            if (newPosition != oldPosition) {
+                selected[0] = newPosition;
+                setRowSelected(rows.get(oldPosition), false);
+                View row = rows.get(newPosition);
+                setRowSelected(row, true);
+                visibleRect.set(0, 0, row.getWidth(), row.getHeight());
+                row.requestRectangleOnScreen(visibleRect);
+            }
             return true;
         });
+    }
+
+    /** Mark a row as the selected one or not, using the cached row background instead of a new drawable. */
+    private static void setRowSelected(@NonNull View row, boolean selected) {
+        row.setSelected(selected);
+        row.setAlpha(selected ? 1f : 0.7f);
+    }
+
+    /** Return the focus and hide the soft keyboard of the dialog after it closes. */
+    private static void restoreTerminalFocus(@NonNull Context context) {
+        if (!(context instanceof TermuxActivity)) return;
+        TermuxActivity activity = (TermuxActivity) context;
+        TerminalView terminalView = activity.getTerminalView();
+        if (terminalView == null) return;
+        terminalView.requestFocus();
+        KeyboardUtils.hideSoftKeyboard(activity, terminalView);
     }
 
     /** @return The row of {@code entry}, which shows the time, the title and the details of it. */

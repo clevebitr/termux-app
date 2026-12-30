@@ -3,6 +3,7 @@ package com.termux.app.keyboard;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -12,6 +13,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.widget.TerminalDialogStyles;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -35,6 +37,10 @@ public final class KeyboardHintView extends LinearLayout {
 
     private final TextView mTitleView;
     private final LinearLayout mRows;
+    private final List<RowViews> mRowViews = new ArrayList<>();
+    private int mActiveRowCount;
+    @Nullable
+    private GradientDrawable mBackgroundDrawable;
 
     public KeyboardHintView(@NonNull Context context) {
         super(context);
@@ -83,13 +89,16 @@ public final class KeyboardHintView extends LinearLayout {
         int background = ColorResolver.getThemeColor(ColorResolver.THEME_BACKGROUND);
         int accent = ColorResolver.getThemeColor("cursor");
 
-        GradientDrawable backgroundDrawable = new GradientDrawable();
-        backgroundDrawable.setShape(GradientDrawable.RECTANGLE);
-        backgroundDrawable.setCornerRadius(TerminalDialogStyles.dp(context, CARD_CORNER_DP));
-        backgroundDrawable.setColor(background);
-        backgroundDrawable.setStroke(Math.max(1, (int) TerminalDialogStyles.dp(context, 1)),
+        // The card background is updated in place, so a re-render does not allocate a new drawable.
+        if (mBackgroundDrawable == null) {
+            mBackgroundDrawable = new GradientDrawable();
+            mBackgroundDrawable.setShape(GradientDrawable.RECTANGLE);
+            mBackgroundDrawable.setCornerRadius(TerminalDialogStyles.dp(context, CARD_CORNER_DP));
+            setBackground(mBackgroundDrawable);
+        }
+        mBackgroundDrawable.setColor(background);
+        mBackgroundDrawable.setStroke(Math.max(1, (int) TerminalDialogStyles.dp(context, 1)),
             ColorResolver.scaleAlpha(accent, 0.55f));
-        setBackground(backgroundDrawable);
 
         if (title == null) {
             mTitleView.setVisibility(GONE);
@@ -99,47 +108,91 @@ public final class KeyboardHintView extends LinearLayout {
             mTitleView.setTextColor(ColorResolver.scaleAlpha(foreground, 0.7f));
         }
 
-        mRows.removeAllViews();
-        for (int i = 0; i < rows.size(); i++) {
-            Row row = rows.get(i);
-            if (i > 0) mRows.addView(createSpacer(context));
-            mRows.addView(createRow(context, row.keys, row.label, accent, foreground));
+        boolean hasBack = backKeys != null && backLabel != null;
+        int totalCount = rows.size() + (hasBack ? 1 : 0);
+
+        // Rows are pooled in their display order, so changing the number of rows adds or removes only the
+        // missing lines and reuses the views and their text views of the rows that stay.
+        while (mRowViews.size() < totalCount) {
+            int index = mRowViews.size();
+            mRowViews.add(createRow(context, index > 0, foreground));
         }
 
-        if (backKeys != null && backLabel != null) {
-            if (!rows.isEmpty()) mRows.addView(createSpacer(context));
-            mRows.addView(createRow(context, backKeys, backLabel,
-                ColorResolver.scaleAlpha(accent, 0.7f),
-                ColorResolver.scaleAlpha(foreground, 0.6f)));
+        if (totalCount > mActiveRowCount) {
+            for (int index = mActiveRowCount; index < totalCount; index++) {
+                RowViews rowViews = mRowViews.get(index);
+                if (rowViews.spacer != null) mRows.addView(rowViews.spacer);
+                mRows.addView(rowViews.row);
+            }
+        } else if (totalCount < mActiveRowCount) {
+            for (int index = mActiveRowCount - 1; index >= totalCount; index--) {
+                RowViews rowViews = mRowViews.get(index);
+                mRows.removeView(rowViews.row);
+                if (rowViews.spacer != null) mRows.removeView(rowViews.spacer);
+            }
+        }
+        mActiveRowCount = totalCount;
+
+        int dataCount = rows.size();
+        for (int index = 0; index < totalCount; index++) {
+            RowViews rowViews = mRowViews.get(index);
+            if (index < dataCount) {
+                Row row = rows.get(index);
+                rowViews.keyView.setText(row.keys);
+                rowViews.keyView.setTextColor(accent);
+                rowViews.labelView.setText(row.label);
+                rowViews.labelView.setTextColor(foreground);
+            } else {
+                rowViews.keyView.setText(backKeys);
+                rowViews.keyView.setTextColor(ColorResolver.scaleAlpha(accent, 0.7f));
+                rowViews.labelView.setText(backLabel);
+                rowViews.labelView.setTextColor(ColorResolver.scaleAlpha(foreground, 0.6f));
+            }
+        }
+    }
+
+    /** The reusable views of one line of the card, including the spacer above a line that is not the first. */
+    private static final class RowViews {
+        @Nullable
+        final View spacer;
+        @NonNull
+        final LinearLayout row;
+        @NonNull
+        final TextView keyView;
+        @NonNull
+        final TextView labelView;
+
+        RowViews(@Nullable View spacer, @NonNull LinearLayout row, @NonNull TextView keyView,
+                 @NonNull TextView labelView) {
+            this.spacer = spacer;
+            this.row = row;
+            this.keyView = keyView;
+            this.labelView = labelView;
         }
     }
 
     @NonNull
-    private LinearLayout createRow(@NonNull Context context, @NonNull String keys, @NonNull String label,
-                                   int keyColor, int labelColor) {
+    private RowViews createRow(@NonNull Context context, boolean withSpacer, int foreground) {
+        View spacer = null;
+        if (withSpacer) {
+            spacer = new View(context);
+            spacer.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT,
+                TerminalDialogStyles.dp(context, ROW_SPACING_DP)));
+        }
+
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView keyView = TerminalDialogStyles.createTextView(context, keyColor, ROW_FONT_SIZE_SP, true, true);
+        TextView keyView = TerminalDialogStyles.createTextView(context, foreground, ROW_FONT_SIZE_SP, true, true);
         keyView.setSingleLine(true);
         row.addView(keyView, new LinearLayout.LayoutParams(
             TerminalDialogStyles.dp(context, KEY_WIDTH_DP), LayoutParams.WRAP_CONTENT));
-        keyView.setText(keys);
 
-        TextView labelView = TerminalDialogStyles.createTextView(context, labelColor, ROW_FONT_SIZE_SP, false, false);
+        TextView labelView = TerminalDialogStyles.createTextView(context, foreground, ROW_FONT_SIZE_SP, false, false);
         labelView.setSingleLine(true);
         row.addView(labelView, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        labelView.setText(label);
 
-        return row;
-    }
-
-    @NonNull
-    private android.view.View createSpacer(@NonNull Context context) {
-        android.view.View spacer = new android.view.View(context);
-        spacer.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT,
-            TerminalDialogStyles.dp(context, ROW_SPACING_DP)));
-        return spacer;
+        return new RowViews(spacer, row, keyView, labelView);
     }
 }
