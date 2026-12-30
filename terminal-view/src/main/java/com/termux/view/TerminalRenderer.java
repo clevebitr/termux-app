@@ -37,6 +37,13 @@ public final class TerminalRenderer {
     private final float mItalicTextScaleX;
     private final Paint mTextPaint = new Paint();
 
+    /**
+     * The terminal grid is fixed width and cells are shaped independently per style run, so contextual
+     * substitutions and ligatures of the font must be disabled to keep every glyph in its cell and
+     * independent of the style changes around it.
+     */
+    private static final String TERMINAL_FONT_FEATURES = "'calt' 0, 'liga' 0, 'clig' 0, 'dlig' 0";
+
     /** The width of a single mono spaced character obtained by {@link Paint#measureText(String)} on a single 'X'. */
     final float mFontWidth;
     /** The {@link Paint#getFontSpacing()}. See http://www.fampennings.nl/maarten/android/08numgrid/font.png */
@@ -85,6 +92,7 @@ public final class TerminalRenderer {
         mTextPaint.setTypeface(typeface);
         mTextPaint.setAntiAlias(true);
         mTextPaint.setTextSize(textSize);
+        mTextPaint.setFontFeatureSettings(TERMINAL_FONT_FEATURES);
 
         mFontLineSpacing = (int) Math.ceil(mTextPaint.getFontSpacing());
         mFontAscent = (int) Math.ceil(mTextPaint.ascent());
@@ -384,6 +392,20 @@ public final class TerminalRenderer {
         }
 
         if (savedMatrix) canvas.restore();
+
+        // The paint is reused for measuring glyph widths before the next run is drawn, so the style of
+        // this run must not leak into the metric calculation of a later run or row.
+        resetTextPaintState();
+    }
+
+    /** Restore the text paint to the regular font state used for the width measurement of the grid. */
+    private void resetTextPaintState() {
+        mTextPaint.setTypeface(mTypeface);
+        mTextPaint.setTextScaleX(1.f);
+        mTextPaint.setTextSkewX(0.f);
+        mTextPaint.setFakeBoldText(false);
+        mTextPaint.setUnderlineText(false);
+        mTextPaint.setStrikeThruText(false);
     }
 
     /**
