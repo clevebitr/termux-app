@@ -679,7 +679,7 @@ notification-accent-info-color=
 | 失败命令 | `notification-exit-code-enabled`、`-show-cwd`、`-show-session`、`-min-duration`、`-ignore-commands` | 开启 | 退出码、命令行、工作目录、会话名与耗时 |
 | 应用事件 | `notification-events-enabled`、`notification-events` | 关闭 | `session-exit`、`plugin-result`、`title`、`bell` |
 | 程序通知 | `notification-osc-enabled`、`notification-osc-allow-app`、`-report-click`、`-icons`、`-rate-limit` | 关闭 | `OSC 9`、`OSC 99`、`OSC 777` |
-| 后台通知 | `notification-background-enabled` | 关闭 | 应用不在前台时改发系统通知 |
+| 后台通知 | `notification-background-enabled` | 关闭 | 应用不在前台时改发系统通知（关闭时仅保留在最近通知历史） |
 | 历史 | `notification-history-size` | 50（仅内存） | 长按菜单的「最近通知」 |
 
 失败命令卡片按命令名匹配 `notification-exit-code-ignore-commands`（默认

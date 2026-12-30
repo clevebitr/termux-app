@@ -186,8 +186,7 @@ public final class TerminalNotificationManager {
      * @return Whether the notification was passed to the overlay.
      */
     public boolean notify(@NonNull TerminalNotification notification, @Nullable NotificationActions actions) {
-        NotificationPolicy.Route route = NotificationPolicy.route(mConfig, notification, mActivity.isVisible());
-        if (route == NotificationPolicy.Route.IGNORED) {
+        if (notification.isEmpty() || !NotificationPolicy.isChannelEnabled(mConfig, notification)) {
             Logger.logVerbose(LOG_TAG, "Not showing a notification, its channel is disabled or it is empty: " + notification);
             return false;
         }
@@ -198,8 +197,14 @@ public final class TerminalNotificationManager {
             ? () -> actions.onNotificationClicked(notification) : null;
         mHistory.add(notification, onOpen);
 
-        // The cards are only shown in the window of the app, so a notification that arrives while it is
-        // not visible is posted in the system notification shade instead, if the user enabled that.
+        // While the app is not visible, the cards cannot be seen; a notification is either posted in the
+        // system notification shade or only kept in the recent history if that is disabled.
+        NotificationPolicy.Route route = NotificationPolicy.route(mConfig, notification, mActivity.isVisible());
+        if (route == NotificationPolicy.Route.IGNORED) {
+            Logger.logVerbose(LOG_TAG, "Keeping a notification in the history only, the app is not visible and background notifications are disabled: " + notification);
+            return false;
+        }
+
         if (route == NotificationPolicy.Route.BACKGROUND) {
             if (notification.getId() != null)
                 mBackgroundNotificationIds.remember(notification.getId());

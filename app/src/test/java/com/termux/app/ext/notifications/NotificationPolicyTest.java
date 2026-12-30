@@ -123,7 +123,7 @@ public class NotificationPolicyTest {
         TerminalNotification notification = notification(TerminalNotification.Source.EXIT_CODE, "make");
 
         config.backgroundEnabled = false;
-        Assert.assertEquals(NotificationPolicy.Route.CARD,
+        Assert.assertEquals(NotificationPolicy.Route.IGNORED,
             NotificationPolicy.route(config, notification, false));
 
         config.backgroundEnabled = true;

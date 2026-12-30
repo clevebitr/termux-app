@@ -73,28 +73,29 @@ public final class OscNotificationHandler {
         }
 
         if (isRateLimited(session, config)) {
-            Logger.logWarn(LOG_TAG, "Not showing an OSC notification, " + config.oscRateLimit + " per second is the limit: " + notification);
+            Logger.logVerbose(LOG_TAG, "Not showing an OSC notification, " + config.oscRateLimit + " per second is the limit: " + notification);
             return;
         }
 
+        TerminalNotificationManager manager = mManager;
         TerminalNotificationManager.NotificationActions actions = new TerminalNotificationManager.NotificationActions() {
             @Override
             public void onNotificationClicked(@NonNull TerminalNotification notification) {
                 // The protocol has no way to jump somewhere, so a click only reports the activation and
                 // closes the card.
-                if (notification.shouldReportActivation())
+                if (manager.getConfig().oscReportClick && notification.shouldReportActivation())
                     writeReport(session, TerminalNotificationProtocol.buildActivationReport(notification.getId()));
             }
 
             @Override
             public void onNotificationButtonClicked(@NonNull TerminalNotification notification, int buttonIndex) {
-                if (notification.shouldReportActivation())
+                if (manager.getConfig().oscReportClick && notification.shouldReportActivation())
                     writeReport(session, TerminalNotificationProtocol.buildButtonReport(notification.getId(), buttonIndex + 1));
             }
 
             @Override
             public void onNotificationClosed(@NonNull TerminalNotification notification, boolean expired) {
-                if (notification.shouldReportClose())
+                if (manager.getConfig().oscReportClick && notification.shouldReportClose())
                     writeReport(session, TerminalNotificationProtocol.buildCloseReport(notification.getId()));
             }
         };

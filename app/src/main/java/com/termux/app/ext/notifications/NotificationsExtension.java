@@ -1,7 +1,5 @@
 package com.termux.app.ext.notifications;
 
-import android.view.View;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -147,17 +145,16 @@ public final class NotificationsExtension implements Extension {
 
     @Override
     public void onDisable() {
-        if (mManager != null) mManager.reload();
         mManager = null;
         mExitCodeNotifier = null;
         mOscNotificationHandler = null;
         mAppEventNotifier = null;
 
-        // The view belongs to the layout of the host, so it is emptied and hidden instead of removed, otherwise
+        // The view belongs to the layout of the host, so it is cleared and hidden instead of removed, otherwise
         // enabling the extension again would have nowhere to draw into.
         if (mOverlay != null) {
-            mOverlay.removeAllViews();
-            mOverlay.setVisibility(View.GONE);
+            mOverlay.setOnNotificationActionListener(null);
+            mOverlay.clearAndHide();
         }
         mOverlay = null;
 

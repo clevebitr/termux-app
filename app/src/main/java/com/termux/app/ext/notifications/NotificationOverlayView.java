@@ -217,6 +217,24 @@ public class NotificationOverlayView extends FrameLayout {
         for (NotificationCardView card : cards) card.dismiss(false);
     }
 
+    /**
+     * Cancel the pending expiries, remove every card and hide the overlay, while keeping the cards
+     * container in the view tree so that the cards can be shown again after the extension is enabled again.
+     */
+    public void clearAndHide() {
+        for (Runnable expiryRunnable : mExpiryRunnables.values()) mHandler.removeCallbacks(expiryRunnable);
+        mExpiryRunnables.clear();
+        for (int i = 0; i < mCardsContainer.getChildCount(); i++) {
+            View child = mCardsContainer.getChildAt(i);
+            if (!(child instanceof NotificationCardView)) continue;
+            NotificationCardView card = (NotificationCardView) child;
+            card.animate().cancel();
+            card.setOnCardActionListener(null);
+        }
+        mCardsContainer.removeAllViews();
+        setVisibility(View.GONE);
+    }
+
     /** @return The ids of the cards that are currently shown, in the order they are shown. */
     @NonNull
     public List<String> getNotificationIds() {

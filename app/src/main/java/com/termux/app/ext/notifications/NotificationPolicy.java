@@ -30,13 +30,15 @@ final class NotificationPolicy {
 
     /**
      * @return The route of {@code notification}, which is {@link Route#BACKGROUND} for the ones that arrive
-     *         while the app is not visible, since a card of an app that the user cannot see tells nothing.
+     *         while the app is not visible, or {@link Route#IGNORED} if background notifications are disabled,
+     *         since a card of an app that the user cannot see tells nothing.
      */
     @NonNull
     static Route route(@NonNull NotificationConfig config, @NonNull TerminalNotification notification, boolean appVisible) {
         if (notification.isEmpty()) return Route.IGNORED;
         if (!isChannelEnabled(config, notification)) return Route.IGNORED;
-        return !appVisible && config.backgroundEnabled ? Route.BACKGROUND : Route.CARD;
+        if (!appVisible) return config.backgroundEnabled ? Route.BACKGROUND : Route.IGNORED;
+        return Route.CARD;
     }
 
     /** @return Whether the cards of the source of {@code notification} are enabled by the configuration. */
