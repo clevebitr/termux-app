@@ -8,8 +8,9 @@ import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.shared.logger.Logger;
 import com.termux.app.core.config.ConfigRepository;
+import com.termux.app.core.theme.ColorResolver;
+import com.termux.shared.logger.Logger;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -17,7 +18,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import com.termux.app.widget.ColorSchemeColors;
 
 /**
  * Drives the status bar: it parses the configuration from the `termux.properties` file, creates the
@@ -111,8 +111,8 @@ public class StatusBarController {
         // the ConfigRepository snapshot, which reads the file outside the filtered shared library cache.
         mConfig = StatusBarConfig.parseSnapshot(ConfigRepository.get().current());
 
-        mBackgroundColor = ColorSchemeColors.resolve(mConfig.backgroundColor, ColorSchemeColors.THEME_BACKGROUND);
-        mForegroundColor = ColorSchemeColors.resolve(mConfig.foregroundColor, ColorSchemeColors.THEME_FOREGROUND);
+        mBackgroundColor = ColorResolver.resolve(mConfig.backgroundColor, ColorResolver.THEME_BACKGROUND);
+        mForegroundColor = ColorResolver.resolve(mConfig.foregroundColor, ColorResolver.THEME_FOREGROUND);
 
         mClockFormat = null;
         mClockFormatPattern = null;

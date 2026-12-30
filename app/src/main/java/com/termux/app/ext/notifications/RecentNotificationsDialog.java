@@ -12,9 +12,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
-import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.core.config.ConfigRepository;
-import com.termux.app.widget.ColorSchemeColors;
+import com.termux.app.core.theme.ColorResolver;
+import com.termux.app.keyboard.NavigationKeymap;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.terminal.TerminalNotification;
@@ -58,7 +58,7 @@ public final class RecentNotificationsDialog {
     public static void show(@NonNull Context context, @NonNull NotificationConfig config,
                             @NonNull List<RecentNotifications.Entry> entries,
                             @NonNull OnEntrySelectedListener listener, @NonNull Runnable onCleared) {
-        int foreground = ColorSchemeColors.resolve(config.foregroundColor, ColorSchemeColors.THEME_FOREGROUND);
+        int foreground = ColorResolver.resolve(config.foregroundColor, ColorResolver.THEME_FOREGROUND);
         // The dialog is drawn with the accent color of informational notifications, while the entries
         // that are a failure or a warning are marked with their own accent color.
         int accent = TerminalDialogStyles.getAccentColor(config.accentInfoColor, foreground);
@@ -71,7 +71,7 @@ public final class RecentNotificationsDialog {
 
         if (entries.isEmpty()) {
             TextView empty = TerminalDialogStyles.createTextView(context,
-                TerminalDialogStyles.withAlpha(foreground, 0.6f), config.fontSizeSp, config.monospace, false);
+                ColorResolver.scaleAlpha(foreground, 0.6f), config.fontSizeSp, config.monospace, false);
             empty.setText(R.string.notification_history_empty);
             empty.setPadding(TerminalDialogStyles.dp(context, ROW_PADDING_HORIZONTAL_DP),
                 TerminalDialogStyles.dp(context, ROW_PADDING_VERTICAL_DP),
@@ -138,7 +138,7 @@ public final class RecentNotificationsDialog {
                 View row = rows.get(index);
                 boolean isSelected = index == selected[0];
                 row.setBackground(TerminalDialogStyles.createRowBackground(context,
-                    isSelected ? accent : TerminalDialogStyles.withAlpha(accent, 0.45f)));
+                    isSelected ? accent : ColorResolver.scaleAlpha(accent, 0.45f)));
                 row.setAlpha(isSelected ? 1f : 0.7f);
             }
             View row = rows.get(selected[0]);
@@ -231,7 +231,7 @@ public final class RecentNotificationsDialog {
         CharSequence detail = notification.getTitle() != null ? notification.getBody() : notification.getMeta();
         if (detail != null && !detail.toString().trim().isEmpty()) {
             TextView detailView = TerminalDialogStyles.createTextView(context,
-                TerminalDialogStyles.withAlpha(foreground, 0.65f), Math.max(6, config.fontSizeSp - 2),
+                ColorResolver.scaleAlpha(foreground, 0.65f), Math.max(6, config.fontSizeSp - 2),
                 config.monospace, false);
             detailView.setText(detail);
             detailView.setSingleLine(true);
@@ -240,7 +240,7 @@ public final class RecentNotificationsDialog {
         }
 
         TextView time = TerminalDialogStyles.createTextView(context,
-            TerminalDialogStyles.withAlpha(foreground, 0.5f), Math.max(6, config.fontSizeSp - 2),
+            ColorResolver.scaleAlpha(foreground, 0.5f), Math.max(6, config.fontSizeSp - 2),
             config.monospace, false);
         time.setText(DateFormat.getTimeFormat(context).format(new Date(entry.timestampMs)));
         LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(

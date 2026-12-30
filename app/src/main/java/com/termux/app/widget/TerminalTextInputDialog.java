@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.terminal.TerminalSession;
 
 /**
@@ -53,8 +54,8 @@ public final class TerminalTextInputDialog {
         EditText input = new EditText(activity);
         input.setSingleLine();
         input.setTextColor(foregroundColor);
-        input.setHintTextColor(TerminalDialogStyles.withAlpha(foregroundColor, 0.70f));
-        input.setHighlightColor(TerminalDialogStyles.withAlpha(foregroundColor, 0.20f));
+        input.setHintTextColor(ColorResolver.scaleAlpha(foregroundColor, 0.70f));
+        input.setHighlightColor(ColorResolver.scaleAlpha(foregroundColor, 0.20f));
         if (initialText != null) {
             input.setText(initialText);
             Selection.setSelection(input.getText(), initialText.length());
@@ -104,7 +105,7 @@ public final class TerminalTextInputDialog {
         int[] colors = session != null && session.getEmulator() != null
             ? session.getEmulator().mColors.mCurrentColors : null;
         if (colors != null) return colors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
-        return ColorSchemeColors.getThemeColor(ColorSchemeColors.THEME_FOREGROUND);
+        return ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
     }
 
     /** @return The background of the dialog, which is the background color of the color scheme. */

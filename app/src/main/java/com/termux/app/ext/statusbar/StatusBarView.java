@@ -21,11 +21,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.view.ViewUtils;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import com.termux.app.widget.ColorSchemeColors;
 
 /**
  * The view of the status bar, which shows a row of segments like the time, the battery level, the
@@ -219,9 +219,9 @@ public class StatusBarView extends LinearLayout {
      */
     public int getSegmentColor(@NonNull StatusBarConfig.Segment segment, int defaultColor, boolean isWarning) {
         if (isWarning && !segment.warnColor.isEmpty())
-            return ColorSchemeColors.resolve(segment.warnColor, ColorSchemeColors.THEME_FOREGROUND);
+            return ColorResolver.resolve(segment.warnColor, ColorResolver.THEME_FOREGROUND);
         if (!segment.color.isEmpty())
-            return ColorSchemeColors.resolve(segment.color, ColorSchemeColors.THEME_FOREGROUND);
+            return ColorResolver.resolve(segment.color, ColorResolver.THEME_FOREGROUND);
         return defaultColor;
     }
 
@@ -239,7 +239,7 @@ public class StatusBarView extends LinearLayout {
         TextView separator = new TextView(getContext());
         separator.setText(config.separator);
         separator.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.fontSizeSp);
-        separator.setTextColor(ColorSchemeColors.withAlpha(mForegroundColor, 0.55f));
+        separator.setTextColor(ColorResolver.replaceAlpha(mForegroundColor, 0.55f));
         separator.setGravity(Gravity.CENTER_VERTICAL);
         separator.setIncludeFontPadding(false);
         separator.setSingleLine(true);
@@ -332,7 +332,7 @@ public class StatusBarView extends LinearLayout {
         GradientDrawable pressed = new GradientDrawable();
         pressed.setShape(GradientDrawable.RECTANGLE);
         pressed.setCornerRadius(dpToPx(8));
-        pressed.setColor(ColorSchemeColors.withAlpha(color, 0.18f));
+        pressed.setColor(ColorResolver.replaceAlpha(color, 0.18f));
 
         StateListDrawable background = new StateListDrawable();
         background.addState(new int[]{android.R.attr.state_pressed}, pressed);

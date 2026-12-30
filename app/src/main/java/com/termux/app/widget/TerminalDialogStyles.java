@@ -14,8 +14,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
-import com.termux.app.widget.ColorSchemeColors;
 import com.termux.R;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalColorScheme;
@@ -68,9 +68,9 @@ public final class TerminalDialogStyles {
     /** @return The background color of a dialog, which is derived from the color scheme if not set. */
     public static int getBackgroundColor(@Nullable String value, int foregroundColor) {
         if (!DataUtils.isNullOrEmpty(value))
-            return ColorSchemeColors.resolve(value, ColorSchemeColors.THEME_BACKGROUND);
+            return ColorResolver.resolve(value, ColorResolver.THEME_BACKGROUND);
 
-        int backgroundColor = ColorSchemeColors.getThemeColor(ColorSchemeColors.THEME_BACKGROUND);
+        int backgroundColor = ColorResolver.getThemeColor(ColorResolver.THEME_BACKGROUND);
         // Blend the background towards the foreground color, so that the dialog is visible when it would
         // otherwise have the same color as the terminal background behind it.
         return TerminalColorScheme.blendColors(backgroundColor, foregroundColor, 0.10);
@@ -78,11 +78,11 @@ public final class TerminalDialogStyles {
 
     /** @return The accent color of a dialog, which is the `color4` of the color scheme by default. */
     public static int getAccentColor(@Nullable String value, int foregroundColor) {
-        int accent = ColorSchemeColors.resolve(value, "color4");
+        int accent = ColorResolver.resolve(value, "color4");
         // An accent color of a color scheme without a color set for it can be fully transparent, in which
         // case the border would not be visible, so fall back to the foreground color.
         if (Color.alpha(accent) == 0) accent = foregroundColor;
-        return accent | 0xFF000000;
+        return ColorResolver.replaceAlpha(accent, 0xFF);
     }
 
     /** @return The color of the theme attribute {@code attr}, or {@code fallback} if the theme does not set it. */
@@ -134,7 +134,7 @@ public final class TerminalDialogStyles {
         GradientDrawable pressed = new GradientDrawable();
         pressed.setShape(GradientDrawable.RECTANGLE);
         pressed.setCornerRadius(dp(context, cornerRadiusDp));
-        pressed.setColor(withAlpha(accentColor, 0.30f));
+        pressed.setColor(ColorResolver.scaleAlpha(accentColor, 0.30f));
 
         background.addState(new int[]{android.R.attr.state_pressed}, pressed);
         background.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
@@ -159,12 +159,6 @@ public final class TerminalDialogStyles {
         else if (bold)
             textView.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         return textView;
-    }
-
-    /** @return The {@code color} with the {@code alpha} factor applied to its alpha channel. */
-    public static int withAlpha(int color, float alpha) {
-        int colorAlpha = Math.round(Color.alpha(color) * alpha);
-        return (color & 0x00FFFFFF) | (colorAlpha << 24);
     }
 
     /** @return The {@code dp} value in pixels. */

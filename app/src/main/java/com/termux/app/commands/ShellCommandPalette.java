@@ -27,8 +27,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.keyboard.NavigationKeymap;
-import com.termux.app.widget.ColorSchemeColors;
 import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.terminal.TerminalSession;
@@ -105,7 +105,7 @@ public final class ShellCommandPalette {
         TextView empty = new TextView(activity);
         empty.setText(R.string.command_palette_empty);
         empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, CATEGORY_FONT_SIZE_SP);
-        empty.setTextColor(TerminalDialogStyles.withAlpha(foreground, 0.6f));
+        empty.setTextColor(ColorResolver.scaleAlpha(foreground, 0.6f));
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(0, TerminalDialogStyles.dp(activity, 24), 0, TerminalDialogStyles.dp(activity, 24));
         empty.setVisibility(View.GONE);
@@ -250,7 +250,7 @@ public final class ShellCommandPalette {
     private static int foregroundOf(@NonNull TerminalSession session) {
         int[] colors = session.getEmulator() != null ? session.getEmulator().mColors.mCurrentColors : null;
         if (colors != null) return colors[TextStyle.COLOR_INDEX_FOREGROUND];
-        return ColorSchemeColors.getThemeColor(ColorSchemeColors.THEME_FOREGROUND);
+        return ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
     }
 
     /** @return The search field of the palette, which is the header of the window. */
@@ -262,8 +262,8 @@ public final class ShellCommandPalette {
         input.setImeOptions(EditorInfo.IME_ACTION_GO);
         input.setHint(R.string.command_palette_hint);
         input.setTextColor(foregroundColor);
-        input.setHintTextColor(TerminalDialogStyles.withAlpha(foregroundColor, 0.55f));
-        input.setHighlightColor(TerminalDialogStyles.withAlpha(foregroundColor, 0.20f));
+        input.setHintTextColor(ColorResolver.scaleAlpha(foregroundColor, 0.55f));
+        input.setHighlightColor(ColorResolver.scaleAlpha(foregroundColor, 0.20f));
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         // The field is the header of the window instead of a Material 3 text field, so it needs enough padding to
         // be comfortable to type in: the previous 8dp bottom padding made it look like a thin strip.
@@ -277,7 +277,7 @@ public final class ShellCommandPalette {
     @NonNull
     private static View createDivider(@NonNull Activity activity, int foregroundColor) {
         View divider = new View(activity);
-        divider.setBackgroundColor(TerminalDialogStyles.withAlpha(foregroundColor, 0.13f));
+        divider.setBackgroundColor(ColorResolver.scaleAlpha(foregroundColor, 0.13f));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, TerminalDialogStyles.dp(activity, 1));
         int margin = TerminalDialogStyles.dp(activity, 16);
@@ -430,7 +430,7 @@ public final class ShellCommandPalette {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             TextView category = TerminalDialogStyles.createTextView(mActivity,
-                TerminalDialogStyles.withAlpha(mForegroundColor, 0.6f), CATEGORY_FONT_SIZE_SP, true, false);
+                ColorResolver.scaleAlpha(mForegroundColor, 0.6f), CATEGORY_FONT_SIZE_SP, true, false);
             category.setSingleLine(true);
             category.setEllipsize(TextUtils.TruncateAt.END);
             texts.addView(category, new LinearLayout.LayoutParams(
@@ -445,7 +445,7 @@ public final class ShellCommandPalette {
             GradientDrawable chip = new GradientDrawable();
             chip.setShape(GradientDrawable.RECTANGLE);
             chip.setCornerRadius(TerminalDialogStyles.dp(mActivity, CHIP_CORNER_RADIUS_DP));
-            chip.setColor(TerminalDialogStyles.withAlpha(mAccentColor, 0.16f));
+            chip.setColor(ColorResolver.scaleAlpha(mAccentColor, 0.16f));
             shortcut.setBackground(chip);
 
             LinearLayout.LayoutParams shortcutParams = new LinearLayout.LayoutParams(

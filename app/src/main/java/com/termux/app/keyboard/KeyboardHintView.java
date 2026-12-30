@@ -9,7 +9,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.widget.ColorSchemeColors;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.widget.TerminalDialogStyles;
 
 import java.util.List;
@@ -47,7 +47,7 @@ public final class KeyboardHintView extends LinearLayout {
             TerminalDialogStyles.dp(context, CARD_PADDING_HORIZONTAL_DP),
             TerminalDialogStyles.dp(context, CARD_PADDING_VERTICAL_DP));
 
-        int foreground = ColorSchemeColors.getThemeColor(ColorSchemeColors.THEME_FOREGROUND);
+        int foreground = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
         mTitleView = TerminalDialogStyles.createTextView(context, foreground, TITLE_FONT_SIZE_SP, false, true);
         mTitleView.setSingleLine(true);
         addView(mTitleView);
@@ -79,16 +79,16 @@ public final class KeyboardHintView extends LinearLayout {
     public void render(@Nullable String title, @NonNull List<Row> rows, @Nullable String backKeys,
                        @Nullable String backLabel) {
         Context context = getContext();
-        int foreground = ColorSchemeColors.getThemeColor(ColorSchemeColors.THEME_FOREGROUND);
-        int background = ColorSchemeColors.getThemeColor(ColorSchemeColors.THEME_BACKGROUND);
-        int accent = ColorSchemeColors.getThemeColor("cursor");
+        int foreground = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
+        int background = ColorResolver.getThemeColor(ColorResolver.THEME_BACKGROUND);
+        int accent = ColorResolver.getThemeColor("cursor");
 
         GradientDrawable backgroundDrawable = new GradientDrawable();
         backgroundDrawable.setShape(GradientDrawable.RECTANGLE);
         backgroundDrawable.setCornerRadius(TerminalDialogStyles.dp(context, CARD_CORNER_DP));
         backgroundDrawable.setColor(background);
         backgroundDrawable.setStroke(Math.max(1, (int) TerminalDialogStyles.dp(context, 1)),
-            TerminalDialogStyles.withAlpha(accent, 0.55f));
+            ColorResolver.scaleAlpha(accent, 0.55f));
         setBackground(backgroundDrawable);
 
         if (title == null) {
@@ -96,7 +96,7 @@ public final class KeyboardHintView extends LinearLayout {
         } else {
             mTitleView.setVisibility(VISIBLE);
             mTitleView.setText(title);
-            mTitleView.setTextColor(TerminalDialogStyles.withAlpha(foreground, 0.7f));
+            mTitleView.setTextColor(ColorResolver.scaleAlpha(foreground, 0.7f));
         }
 
         mRows.removeAllViews();
@@ -109,8 +109,8 @@ public final class KeyboardHintView extends LinearLayout {
         if (backKeys != null && backLabel != null) {
             if (!rows.isEmpty()) mRows.addView(createSpacer(context));
             mRows.addView(createRow(context, backKeys, backLabel,
-                TerminalDialogStyles.withAlpha(accent, 0.7f),
-                TerminalDialogStyles.withAlpha(foreground, 0.6f)));
+                ColorResolver.scaleAlpha(accent, 0.7f),
+                ColorResolver.scaleAlpha(foreground, 0.6f)));
         }
     }
 

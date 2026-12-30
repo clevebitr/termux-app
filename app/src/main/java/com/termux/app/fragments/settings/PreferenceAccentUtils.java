@@ -14,12 +14,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceCategory;
+import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.widget.ColorSchemeColors;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.terminal.TerminalColors;
@@ -167,7 +167,7 @@ public final class PreferenceAccentUtils {
             SwitchCompat switchView = (SwitchCompat) view;
             switchView.setThumbTintList(twoStateColorList(accentColor, UNCHECKED_THUMB_COLOR));
             switchView.setTrackTintList(twoStateColorList(
-                ColorSchemeColors.withAlpha(accentColor, 0x80), UNCHECKED_TRACK_COLOR));
+                ColorResolver.replaceAlpha(accentColor, 0x80), UNCHECKED_TRACK_COLOR));
             return;
         }
 
@@ -176,7 +176,7 @@ public final class PreferenceAccentUtils {
             seekBar.setProgressTintList(ColorStateList.valueOf(accentColor));
             seekBar.setThumbTintList(ColorStateList.valueOf(accentColor));
             seekBar.setProgressBackgroundTintList(
-                ColorStateList.valueOf(ColorSchemeColors.withAlpha(accentColor, 0x3D)));
+                ColorStateList.valueOf(ColorResolver.replaceAlpha(accentColor, 0x3D)));
             return;
         }
 

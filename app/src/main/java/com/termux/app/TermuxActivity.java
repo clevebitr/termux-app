@@ -1,7 +1,6 @@
 package com.termux.app;
 
 import android.annotation.SuppressLint;
-
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -10,7 +9,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
@@ -31,77 +29,6 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.termux.R;
-import com.termux.app.api.file.FileReceiverActivity;
-import com.termux.app.commands.CommandShortcuts;
-import com.termux.app.commands.ShellCommand;
-import com.termux.app.commands.ShellCommandCatalog;
-import com.termux.app.ext.notifications.NotificationsExtension;
-import com.termux.app.ext.menu.TerminalMenuAction;
-import com.termux.app.ext.menu.TerminalMenuConfig;
-import com.termux.app.ext.menu.TerminalMenuItems;
-import com.termux.app.ext.notifications.TerminalNotificationManager;
-import com.termux.app.ext.menu.TerminalMenuConfig;
-import com.termux.app.ext.menu.TerminalMenuExtension;
-import com.termux.app.ext.statusbar.StatusBarConfig;
-import com.termux.app.ext.drawer.DrawerExtension;
-import com.termux.app.ext.search.SearchExtension;
-import com.termux.app.ext.split.SplitScreenExtension;
-import com.termux.app.keyboard.KeyboardNavigationController;
-import com.termux.app.keyboard.NavigationKeymap;
-import com.termux.app.core.config.ConfigRepository;
-import com.termux.app.core.config.ConfigSnapshot;
-import com.termux.app.core.config.PropertyKeys;
-import com.termux.app.terminal.KeyboardCompatLog;
-import com.termux.app.terminal.SessionSwitchAnimator;
-import com.termux.app.terminal.TermuxActivityRootView;
-import com.termux.app.terminal.TermuxTerminalFrame;
-import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
-import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
-import com.termux.shared.activities.ReportActivity;
-import com.termux.shared.activity.ActivityUtils;
-import com.termux.shared.activity.media.AppCompatActivityUtils;
-import com.termux.shared.data.IntentUtils;
-import com.termux.shared.android.PermissionUtils;
-import com.termux.shared.data.DataUtils;
-import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
-import com.termux.app.activities.HelpActivity;
-import com.termux.app.activities.SettingsActivity;
-import com.termux.shared.termux.crash.TermuxCrashUtils;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
-import com.termux.app.terminal.io.TerminalToolbarViewPager;
-import com.termux.app.commands.ShellCommandCatalog;
-import com.termux.app.commands.ShellCommandHost;
-import com.termux.app.commands.ShellCommandPalette;
-import com.termux.app.commands.TerminalActionRunner;
-import com.termux.app.ext.api.ExtensionContext;
-import com.termux.app.ext.api.ExtensionLayoutHost;
-import com.termux.app.ext.host.ExtensionHost;
-import com.termux.app.ext.host.ExtensionManager;
-import com.termux.app.ext.statusbar.StatusBarExtension;
-import com.termux.app.terminal.TermuxTerminalViewClient;
-import com.termux.app.terminal.layout.TerminalPaneHost;
-import com.termux.app.terminal.layout.TwoPaneTerminalLayout;
-import com.termux.shared.termux.extrakeys.ExtraKeysView;
-import com.termux.shared.logger.Logger;
-import com.termux.shared.termux.TermuxUtils;
-import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
-import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
-import com.termux.shared.termux.theme.TermuxThemeUtils;
-import com.termux.shared.theme.NightMode;
-import com.termux.shared.view.KeyboardUtils;
-import com.termux.shared.view.ViewUtils;
-import com.termux.terminal.TerminalColors;
-import com.termux.terminal.TerminalColorScheme;
-import com.termux.terminal.TerminalEmulator;
-import com.termux.terminal.TerminalSession;
-import com.termux.terminal.TerminalSessionClient;
-import com.termux.view.TerminalView;
-import com.termux.view.TerminalViewClient;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -111,14 +38,84 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import com.termux.R;
+import com.termux.app.activities.HelpActivity;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.api.file.FileReceiverActivity;
+import com.termux.app.commands.CommandShortcuts;
+import com.termux.app.commands.ShellCommand;
+import com.termux.app.commands.ShellCommandCatalog;
+import com.termux.app.commands.ShellCommandHost;
+import com.termux.app.commands.ShellCommandPalette;
+import com.termux.app.commands.TerminalActionRunner;
+import com.termux.app.core.config.ConfigRepository;
+import com.termux.app.core.config.ConfigSnapshot;
+import com.termux.app.core.config.PropertyKeys;
+import com.termux.app.core.theme.ColorResolver;
+import com.termux.app.ext.api.ExtensionContext;
+import com.termux.app.ext.api.ExtensionLayoutHost;
+import com.termux.app.ext.drawer.DrawerExtension;
+import com.termux.app.ext.host.ExtensionHost;
+import com.termux.app.ext.host.ExtensionManager;
+import com.termux.app.ext.menu.TerminalMenuAction;
+import com.termux.app.ext.menu.TerminalMenuConfig;
+import com.termux.app.ext.menu.TerminalMenuExtension;
+import com.termux.app.ext.menu.TerminalMenuItems;
+import com.termux.app.ext.notifications.NotificationsExtension;
+import com.termux.app.ext.notifications.TerminalNotificationManager;
+import com.termux.app.ext.search.SearchExtension;
+import com.termux.app.ext.split.SplitScreenExtension;
+import com.termux.app.ext.statusbar.StatusBarConfig;
+import com.termux.app.ext.statusbar.StatusBarExtension;
+import com.termux.app.keyboard.KeyboardNavigationController;
+import com.termux.app.keyboard.NavigationKeymap;
+import com.termux.app.terminal.KeyboardCompatLog;
+import com.termux.app.terminal.SessionSwitchAnimator;
+import com.termux.app.terminal.TermuxActivityRootView;
+import com.termux.app.terminal.TermuxTerminalFrame;
+import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
+import com.termux.app.terminal.TermuxTerminalViewClient;
+import com.termux.app.terminal.io.TerminalToolbarViewPager;
+import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
+import com.termux.app.terminal.layout.TerminalPaneHost;
+import com.termux.app.terminal.layout.TwoPaneTerminalLayout;
+import com.termux.shared.activities.ReportActivity;
+import com.termux.shared.activity.ActivityUtils;
+import com.termux.shared.activity.media.AppCompatActivityUtils;
+import com.termux.shared.android.PermissionUtils;
+import com.termux.shared.data.DataUtils;
+import com.termux.shared.data.IntentUtils;
+import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxUtils;
+import com.termux.shared.termux.crash.TermuxCrashUtils;
+import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
+import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.shared.termux.theme.TermuxThemeUtils;
+import com.termux.shared.theme.NightMode;
+import com.termux.shared.view.KeyboardUtils;
+import com.termux.shared.view.ViewUtils;
+import com.termux.terminal.TerminalColorScheme;
+import com.termux.terminal.TerminalColors;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TerminalSessionClient;
+import com.termux.view.TerminalView;
+import com.termux.view.TerminalViewClient;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
-import java.util.Set;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A terminal emulator activity.
@@ -2289,14 +2286,7 @@ public final class TermuxActivity extends AppCompatActivity
      * {@code fallbackColor} if the property is not set or its value is invalid.
      */
     private int getExtraKeysColor(@Nullable String value, @NonNull String propertyName, int fallbackColor) {
-        if (DataUtils.isNullOrEmpty(value)) return fallbackColor;
-
-        try {
-            return Color.parseColor(value.trim());
-        } catch (IllegalArgumentException e) {
-            Logger.logError(LOG_TAG, "Invalid color \"" + value + "\" defined for the \"" + propertyName + "\" property, using fallback color instead");
-            return fallbackColor;
-        }
+        return ColorResolver.resolve(value, fallbackColor, propertyName);
     }
 
     public DrawerLayout getDrawer() {

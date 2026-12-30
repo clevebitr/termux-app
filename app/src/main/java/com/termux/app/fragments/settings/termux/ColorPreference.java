@@ -1,7 +1,6 @@
 package com.termux.app.fragments.settings.termux;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -21,8 +20,9 @@ import androidx.preference.Preference;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
+
 import com.termux.R;
-import com.termux.app.widget.ColorSchemeColors;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.data.DataUtils;
 
@@ -169,7 +169,7 @@ public class ColorPreference extends Preference {
             GradientDrawable swatchDrawable = new GradientDrawable();
             swatchDrawable.setShape(GradientDrawable.RECTANGLE);
             swatchDrawable.setCornerRadius(TerminalDialogStyles.dp(context, TerminalDialogStyles.ROW_CORNER_DP));
-            swatchDrawable.setColor(Color.parseColor(colorValue));
+            swatchDrawable.setColor(ColorResolver.resolve(colorValue, 0xFF000000));
             swatchDrawable.setStroke(isSelected ? selectedBorderWidth : borderWidth,
                 isSelected ? selectedBorderColor : borderColor);
 
@@ -226,19 +226,9 @@ public class ColorPreference extends Preference {
             if (!value.isEmpty()) {
                 // A value can be a color of the termux color scheme, like `theme:color4`, so that
                 // the color follows the `colors.properties` file set by Termux:Styling.
-                if (ColorSchemeColors.isThemeColorReference(value)) {
-                    if (!ColorSchemeColors.isValidThemeColorReference(value)) {
-                        Toast.makeText(context, context.getString(R.string.termux_extra_keys_color_invalid, value), Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                } else {
-                    try {
-                        // Validate the color value, like `#RGB`, `#ARGB`, `#RRGGBB` or `#AARRGGBB`.
-                        Color.parseColor(value);
-                    } catch (IllegalArgumentException e) {
-                        Toast.makeText(context, context.getString(R.string.termux_extra_keys_color_invalid, value), Toast.LENGTH_LONG).show();
-                        return;
-                    }
+                if (!ColorResolver.isValidColorValue(value)) {
+                    Toast.makeText(context, context.getString(R.string.termux_extra_keys_color_invalid, value), Toast.LENGTH_LONG).show();
+                    return;
                 }
             }
 
