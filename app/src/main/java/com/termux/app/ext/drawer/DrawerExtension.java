@@ -105,9 +105,11 @@ public final class DrawerExtension implements Extension {
         if (mController == null) return;
         mController.reloadConfig();
         mController.updateColors(mActivity != null ? mActivity.getCurrentSession() : null);
-        if (mActivity != null)
+        if (mActivity != null) {
+            if (mListKeyMatcher != null) mListKeyMatcher.reset();
             mListKeyMatcher = new NavigationKeymap.Matcher(mActivity.getNavigationKeymap(),
                 NavigationKeymap.listIds());
+        }
     }
 
     @Override
@@ -133,6 +135,7 @@ public final class DrawerExtension implements Extension {
             mController.closeDrawer();
             mController.dispose();
         }
+        if (mSessionsAdapter != null) mSessionsAdapter.dispose();
         if (mListKeyMatcher != null) mListKeyMatcher.reset();
         mSessionsAdapter = null;
         mListKeyMatcher = null;
@@ -195,6 +198,11 @@ public final class DrawerExtension implements Extension {
 
         ListView listView = mController != null ? mController.getSessionsListView() : null;
         if (listView == null) return;
+
+        // A service reconnect calls this again, so the previous adapter and its pending callbacks are dropped
+        // before a new one is bound to the same list view.
+        if (mSessionsAdapter != null) mSessionsAdapter.dispose();
+        if (mListKeyMatcher != null) mListKeyMatcher.reset();
 
         mSessionsAdapter = new TermuxSessionsListViewController(activity,
             activity.getTermuxService() != null

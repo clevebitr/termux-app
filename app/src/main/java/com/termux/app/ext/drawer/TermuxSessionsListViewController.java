@@ -20,15 +20,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,11 +39,28 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
     /** The radius of the accent strip in dp, which is half of its 3dp width, so that it is a capsule. */
     private static final float ACCENT_STRIP_RADIUS_DP = 1.5f;
 
+    /** The token of the session whose details were last scheduled for a row, to drop stale callbacks. */
+    private static final class DetailsBinding {
+        final int pid;
+
+        DetailsBinding(int pid) {
+            this.pid = pid;
+        }
+    }
+
+    /** Whether the adapter was disposed, so background details must not update any row anymore. */
+    private boolean mDisposed;
+
     public TermuxSessionsListViewController(TermuxActivity activity, List<TermuxSession> sessionList,
                                             TerminalDrawerController drawerController) {
         super(activity.getApplicationContext(), R.layout.item_terminal_sessions_list, sessionList);
         this.mActivity = activity;
         this.mDrawerController = drawerController;
+    }
+
+    /** Stop accepting background details callbacks when the drawer extension is disabled. */
+    public void dispose() {
+        mDisposed = true;
     }
 
     @SuppressLint("SetTextI18n")
@@ -67,6 +79,7 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
         TerminalSession sessionAtRow = getItem(position).getTerminalSession();
         if (sessionAtRow == null) {
             sessionTitleView.setText("null session");
+            sessionDetailsView.setTag(null);
             sessionDetailsView.setText(null);
             sessionDetailsView.setVisibility(View.GONE);
             return sessionRowView;
@@ -116,33 +129,66 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
             sessionTitleView.setPaintFlags(sessionTitleView.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
         }
         int color = sessionRunning || sessionAtRow.getExitStatus() == 0
-            ? (sessionRunning ? foregroundColor : secondaryColor) : Color.RED;
+            ? (sessionRunning ? foregroundColor : secondaryColor) : mDrawerController.getErrorColor();
         sessionTitleView.setTextColor(color);
 
         // Show the info about the session below the title, like the pid and the name of the foreground
-        // process and the current working directory of the shell.
-        String sessionDetails = getSessionDetails(sessionAtRow);
-        sessionDetailsView.setText(sessionDetails);
-        sessionDetailsView.setVisibility(sessionDetails == null ? View.GONE : View.VISIBLE);
-        sessionDetailsView.setTextColor(secondaryColor);
+        // process and the current working directory of the shell. The pid is shown immediately from the
+        // fresh cache when there is one; otherwise the process details are read on the background executor
+        // and applied only if this row is still bound to the same session.
+        bindSessionDetails(sessionDetailsView, sessionAtRow.getPid(), secondaryColor);
         return sessionRowView;
     }
 
     /**
-     * Get the info about the {@code session}, like the pid and the name of the foreground process and the
-     * current working directory of the shell, or {@code null} if the info cannot be read, like if the
-     * session is not running or access to the files of the process is not granted.
+     * Bind the details line of a row without reading {@code /proc} on the main thread.
+     *
+     * <p>The binding is stored as the tag of the details view, so a callback from a row that was recycled for
+     * another session, or from a row that was rebound, is dropped instead of writing into the wrong row.</p>
+     */
+    private void bindSessionDetails(@NonNull TextView detailsView, int pid, int secondaryColor) {
+        detailsView.setTextColor(secondaryColor);
+
+        if (pid <= 0) {
+            detailsView.setTag(null);
+            detailsView.setText(null);
+            detailsView.setVisibility(View.GONE);
+            return;
+        }
+
+        final DetailsBinding binding = new DetailsBinding(pid);
+        detailsView.setTag(binding);
+
+        String cachedDetails = SessionDetails.getCachedShortDetails(pid);
+        String details = formatSessionDetails(pid, cachedDetails);
+        detailsView.setText(details);
+        detailsView.setVisibility(details == null ? View.GONE : View.VISIBLE);
+
+        if (cachedDetails != null || mDisposed) return;
+
+        mDrawerController.loadShortDetails(pid, shortDetails -> {
+            if (mDisposed) return;
+            Object tag = detailsView.getTag();
+            if (!(tag instanceof DetailsBinding)) return;
+            DetailsBinding currentBinding = (DetailsBinding) tag;
+            if (currentBinding != binding || currentBinding.pid != pid) return;
+            String loadedDetails = formatSessionDetails(pid, shortDetails);
+            detailsView.setText(loadedDetails);
+            detailsView.setVisibility(loadedDetails == null ? View.GONE : View.VISIBLE);
+        });
+    }
+
+    /**
+     * @return The details line of {@code pid} with the parts that could be read, or {@code null} if the
+     *         session has no pid anymore.
      */
     @Nullable
-    private String getSessionDetails(@NonNull TerminalSession session) {
-        int pid = session.getPid();
+    private String formatSessionDetails(int pid, @Nullable String shortDetails) {
         if (pid <= 0) return null;
 
-        List<String> details = new ArrayList<>();
+        List<String> details = new ArrayList<>(2);
         details.add(mActivity.getString(R.string.termux_session_details_pid, pid));
-
-        String shortDetails = SessionDetails.getShortDetails(pid);
-        if (shortDetails != null) details.add(shortDetails);
+        if (shortDetails != null && !shortDetails.isEmpty()) details.add(shortDetails);
 
         return SessionDetails.join(details, " · ");
     }

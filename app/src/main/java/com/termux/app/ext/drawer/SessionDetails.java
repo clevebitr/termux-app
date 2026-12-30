@@ -31,10 +31,9 @@ public final class SessionDetails {
     private static final int PROCESS_FILE_MAX_READ_SIZE = 4096;
 
     /**
-     * How long the details of a process are cached, since they are read from {@code /proc} on the main
-     * thread whenever a row of the sessions drawer is bound, which happens for every session every time
-     * the drawer is opened or the session list changes. The values are small and change slowly, so a cache
-     * of a few seconds keeps the drawer smooth without showing stale details for long.
+     * How long the details of a process are cached, since they are read from {@code /proc} for every session
+     * that the drawer shows and for the summary of its header, and the values are small and change slowly. A
+     * cache of a few seconds keeps the drawer smooth without showing stale details for long.
      */
     private static final long CACHE_TTL_MILLIS = 5000;
 
@@ -173,15 +172,43 @@ public final class SessionDetails {
     /**
      * @return The details of the session that are shown in one line, like {@code vim · ~/projects/foo}, with
      *         the parts that cannot be read left out, or {@code null} if there is nothing to show.
+     *
+     * <p>This method may read {@code /proc}, so it must only be called from the background executor of the
+     * drawer, never from the main thread.</p>
      */
     @Nullable
     public static String getShortDetails(int pid) {
-        List<String> details = new ArrayList<>();
         String processName = getForegroundProcessName(pid);
-        if (processName != null) details.add(processName);
         String workingDirectory = getWorkingDirectory(pid);
-        if (workingDirectory != null) details.add(workingDirectory);
+        return buildShortDetails(processName, workingDirectory);
+    }
 
+    /**
+     * @return The short details of {@code pid} only when both of their parts are present in the cache and
+     *         still fresh, or {@code null} when a read would be needed, so that the UI can show the cached
+     *         value on the main thread without touching {@code /proc}.
+     */
+    @Nullable
+    static synchronized String getCachedShortDetails(int pid) {
+        if (pid <= 0) return null;
+
+        CachedDetails details = CACHE.get(pid);
+        if (details == null) return null;
+
+        long now = SystemClock.uptimeMillis();
+        if (details.processNameCachedAtMillis <= 0
+            || now - details.processNameCachedAtMillis > CACHE_TTL_MILLIS) return null;
+        if (details.workingDirectoryCachedAtMillis <= 0
+            || now - details.workingDirectoryCachedAtMillis > CACHE_TTL_MILLIS) return null;
+
+        return buildShortDetails(details.processName, details.workingDirectory);
+    }
+
+    @Nullable
+    private static String buildShortDetails(@Nullable String processName, @Nullable String workingDirectory) {
+        List<String> details = new ArrayList<>();
+        if (processName != null) details.add(processName);
+        if (workingDirectory != null) details.add(workingDirectory);
         return details.isEmpty() ? null : join(details, " · ");
     }
 

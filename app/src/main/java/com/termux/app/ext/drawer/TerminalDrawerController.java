@@ -7,6 +7,8 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.StateSet;
 import android.view.Gravity;
 import android.view.View;
@@ -28,29 +30,46 @@ import com.termux.app.TermuxActivity;
 import com.termux.app.core.config.ConfigRepository;
 import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.widget.TerminalDialogStyles;
-import com.termux.shared.theme.NightMode;
-import com.termux.shared.theme.ThemeUtils;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
-import com.termux.terminal.TextStyle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * 目的 — 负责会话抽屉（drawer）的外观、把手、开合与概要，把这些逻辑从 Activity 中移出。
  *
- * <p>行为 — 抽屉跟随终端配色方案：{@link #updateColors} 取当前会话的调色板算出背景、前景、次要文字与强调色，
- * 并生成会话行的选中态背景；{@link #setUp} 装配把手、开合模式与打开时的刷新；{@link #reloadConfig} 重新读取
- * `drawer-*` 属性；{@link #updateSummary} 在头部显示会话数量、前台进程与工作目录。</p>
+ * <p>行为 — 抽屉跟随终端配色方案：{@link #updateColors} 通过 {@link ColorResolver#getSessionColor} 取当前会话
+ * 的调色板算出背景、前景、次要文字与强调色，并生成会话行的选中态背景；{@link #setUp} 装配把手、开合模式与
+ * 打开时的刷新；{@link #reloadConfig} 重新读取 `drawer-*` 属性；{@link #updateSummary} 在头部显示会话数量、
+ * 前台进程与工作目录，进程信息由单线程后台执行器读取后校验代际再回主线程更新。</p>
  *
- * <p>约束 — 只能在主线程使用。{@link #reloadConfig} 在 `setContentView` 之前也会被调用（属性在创建视图前
- * 解析），因此所有方法必须容忍视图尚未创建，此时直接返回而不抛异常。</p>
+ * <p>约束 — 公开方法只能在主线程调用。{@link #reloadConfig} 在 `setContentView` 之前也会被调用（属性在创建
+ * 视图前解析），因此所有方法必须容忍视图尚未创建，此时直接返回而不抛异常。{@link #dispose} 会关闭执行器、
+ * 移除 Handler 回调并递增代际，使尚未返回的后台结果被丢弃。</p>
  */
 public final class TerminalDrawerController {
 
+    /** 会话详情后台读取完成后的回调，总是在主线程调用。 */
+    interface ShortDetailsListener {
+        void onShortDetailsLoaded(@Nullable String shortDetails);
+    }
+
     @NonNull
     private final TermuxActivity mActivity;
+
+    @NonNull
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    /** 读取 `/proc` 的单线程执行器，避免阻塞抽屉打开、列表滚动与会话切换。 */
+    @NonNull
+    private final ExecutorService mDetailsExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "drawer-session-details");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @NonNull
     private DrawerConfig mConfig = new DrawerConfig();
@@ -58,11 +77,18 @@ public final class TerminalDrawerController {
     @Nullable
     private TermuxSessionsListViewController mSessionsListAdapter;
 
-    private int mBackgroundColor = Color.BLACK;
-    private int mForegroundColor = Color.WHITE;
-    private int mSecondaryTextColor = 0xB3FFFFFF;
-    private int mAccentColor = Color.WHITE;
+    private int mBackgroundColor;
+    private int mForegroundColor;
+    private int mSecondaryTextColor;
+    private int mAccentColor;
+    private int mErrorColor;
 
+    /** 每次 dispose 递增，用于丢弃已经失效的生命周期的异步结果；后台线程也会读取。 */
+    private volatile long mGeneration;
+    /** 每次刷新头部概要递增，只有最新一次请求的结果能更新概要视图。 */
+    private long mSummaryRequestId;
+    /** 后台线程在 post 结果前也会检查该标记，因此需保证跨线程可见性。 */
+    private volatile boolean mDisposed;
     @Nullable
     private Drawable mSessionRowBackground;
 
@@ -77,6 +103,8 @@ public final class TerminalDrawerController {
 
     public TerminalDrawerController(@NonNull TermuxActivity activity) {
         mActivity = activity;
+        // Initialize from the global color scheme so that the getters never return zero before setUp().
+        deriveColors(null);
     }
 
     /**
@@ -85,7 +113,7 @@ public final class TerminalDrawerController {
      */
     public void setUp() {
         // The colors are applied before the first session is available, so that the drawer does not flash the
-        // colors of the app theme, which the black and white theme does not use at all.
+        // app theme colors instead of the global color scheme.
         updateColors(mActivity.getCurrentSession());
         setUpHandle();
         applyConfig();
@@ -102,6 +130,13 @@ public final class TerminalDrawerController {
      * and drawer changes or leave an unusable handle on the screen.
      */
     public void dispose() {
+        mDisposed = true;
+        mGeneration++;
+        mSummaryRequestId++;
+        mMainHandler.removeCallbacksAndMessages(null);
+        mDetailsExecutor.shutdownNow();
+        mSessionsListAdapter = null;
+
         DrawerLayout drawer = mActivity.getDrawer();
         if (drawer != null) {
             if (mDrawerListener != null) drawer.removeDrawerListener(mDrawerListener);
@@ -170,40 +205,50 @@ public final class TerminalDrawerController {
     /**
      * Apply the color scheme of {@code session} to the drawer, so that it uses the background, the foreground
      * and the accent color of the terminal instead of the black and white of the app theme. A session that has
-     * no emulator, like before the first session was started, falls back to the colors of the app theme.
+     * no emulator, like before the first session was started, falls back to the global color scheme through
+     * {@link ColorResolver#getSessionColor}.
      */
     public void updateColors(@Nullable TerminalSession session) {
-        int[] colors = session != null && session.getEmulator() != null
-            ? session.getEmulator().mColors.mCurrentColors : null;
+        deriveColors(session);
+        applyColors();
+    }
 
-        if (colors != null) {
-            mBackgroundColor = colors[TextStyle.COLOR_INDEX_BACKGROUND];
-            mForegroundColor = colors[TextStyle.COLOR_INDEX_FOREGROUND];
-            // The `color4` of the palette (blue) is the accent color of the informational notification cards
-            // too, so the whole fork uses the same accent color for the same kind of information.
-            mAccentColor = DrawerColorUtils.visibleAccentColor(colors[4], mBackgroundColor);
-        } else {
-            boolean isLightTheme = !ThemeUtils.shouldEnableDarkTheme(mActivity,
-                NightMode.getAppNightMode().getName());
-            mBackgroundColor = isLightTheme ? Color.WHITE : Color.BLACK;
-            mForegroundColor = DrawerColorUtils.contrastingTextColor(mBackgroundColor);
-            mAccentColor = mForegroundColor;
-        }
+    /**
+     * Compute the colors and the row background from the palette of {@code session}, falling back to the
+     * global color scheme when the session has no palette of its own.
+     */
+    private void deriveColors(@Nullable TerminalSession session) {
+        mBackgroundColor = ColorResolver.getSessionColor(session, ColorResolver.THEME_BACKGROUND);
+        mForegroundColor = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        // The `color4` of the palette (blue) is the accent color of the informational notification cards too,
+        // so the whole fork uses the same accent color for the same kind of information. An accent whose alpha
+        // is zero would be invisible, in which case the foreground is used instead.
+        int accent = ColorResolver.getSessionColor(session, DrawerColorUtils.ACCENT_COLOR_NAME);
+        if (Color.alpha(accent) == 0) accent = mForegroundColor;
+        accent = ColorResolver.replaceAlpha(accent, 0xFF);
+        mAccentColor = DrawerColorUtils.visibleAccentColor(accent, mBackgroundColor);
 
-        // The details of a session are drawn in a dimmer color than its title, and the divider below the
-        // header in a color that is barely visible, so that neither competes with the text.
-        mSecondaryTextColor = ColorResolver.replaceAlpha(mForegroundColor, 0xB3);
+        // The title of a failed session uses the red of the palette, corrected toward the foreground when the
+        // scheme does not have enough contrast with its own background (for example a light red on a light
+        // background).
+        int error = ColorResolver.getSessionColor(session, DrawerColorUtils.ERROR_COLOR_NAME);
+        if (Color.alpha(error) == 0) error = mForegroundColor;
+        error = ColorResolver.replaceAlpha(error, 0xFF);
+        mErrorColor = DrawerColorUtils.readableColor(error, mBackgroundColor, mForegroundColor);
 
-        // The row of the session that is shown in the terminal keeps a tint of the accent color, and the
-        // ripple of a pressed row is drawn on top of it within a mask. Both the content and the mask are
-        // rounded, so that the row follows the corner tokens of the app instead of filling the whole width
-        // of the drawer like a tui list item.
+        // The details of a session are drawn in the secondary text opacity token, which is dimmer than its title.
+        mSecondaryTextColor = ColorResolver.scaleAlpha(mForegroundColor, 0.6f);
+
+        // The row of the session that is shown in the terminal keeps the selected row fill of the accent color,
+        // and the ripple of a pressed row is drawn on top of it within a mask. Both the content and the mask are
+        // rounded, so that the row follows the corner tokens of the app instead of filling the whole width of
+        // the drawer like a tui list item.
         float cornerRadius = ViewUtils.dpToPx(mActivity, TerminalDialogStyles.ROW_CORNER_DP);
 
         GradientDrawable activatedContent = new GradientDrawable();
         activatedContent.setShape(GradientDrawable.RECTANGLE);
         activatedContent.setCornerRadius(cornerRadius);
-        activatedContent.setColor(DrawerColorUtils.blend(mBackgroundColor, mAccentColor, 0.22f));
+        activatedContent.setColor(DrawerColorUtils.blend(mBackgroundColor, mAccentColor, 0.30f));
 
         StateListDrawable rowContent = new StateListDrawable();
         rowContent.addState(new int[]{android.R.attr.state_activated}, activatedContent);
@@ -212,13 +257,11 @@ public final class TerminalDrawerController {
         GradientDrawable rippleMask = new GradientDrawable();
         rippleMask.setShape(GradientDrawable.RECTANGLE);
         rippleMask.setCornerRadius(cornerRadius);
-        rippleMask.setColor(Color.WHITE);
+        rippleMask.setColor(ColorResolver.replaceAlpha(mForegroundColor, 0xFF));
 
         mSessionRowBackground = new RippleDrawable(
-            ColorStateList.valueOf(ColorResolver.replaceAlpha(mAccentColor, 0x33)),
+            ColorStateList.valueOf(ColorResolver.scaleAlpha(mAccentColor, 0.30f)),
             rowContent, rippleMask);
-
-        applyColors();
     }
 
     /** Apply the colors that {@link #updateColors} computed to the views of the drawer. */
@@ -236,7 +279,7 @@ public final class TerminalDrawerController {
 
         View divider = mActivity.findViewById(R.id.drawer_header_divider);
         if (divider != null)
-            divider.setBackgroundColor(ColorResolver.replaceAlpha(mForegroundColor, 0x33));
+            divider.setBackgroundColor(ColorResolver.scaleAlpha(mForegroundColor, 0.13f));
 
         ImageButton settingsButton = mActivity.findViewById(R.id.settings_button);
         if (settingsButton != null) settingsButton.setColorFilter(mForegroundColor);
@@ -377,33 +420,97 @@ public final class TerminalDrawerController {
      * Show a summary of the current session in the header of the drawer, like the number of sessions and the
      * process and the working directory of the active one, so that the user can tell where they are before
      * opening the drawer.
+     *
+     * <p>The session count is shown immediately. The process details are read on the background executor and
+     * posted back only if this request is still the newest one and the controller has not been disposed, so a
+     * slow read never blocks the drawer or overwrites the summary of a newer current session.</p>
      */
     public void updateSummary() {
+        if (mDisposed) return;
+
         TextView summaryView = mActivity.findViewById(R.id.drawer_summary);
         if (summaryView == null) return;
 
         int sessionCount = mActivity.getTermuxService() != null
             ? mActivity.getTermuxService().getTermuxSessionsSize() : 0;
+        long requestId = ++mSummaryRequestId;
         if (sessionCount == 0) {
             summaryView.setVisibility(View.GONE);
             return;
         }
 
-        List<String> parts = new ArrayList<>();
-        parts.add(mActivity.getString(R.string.termux_drawer_summary_sessions, sessionCount));
+        final String sessionsPart = mActivity.getString(R.string.termux_drawer_summary_sessions, sessionCount);
+        final String separator = " " + mActivity.getString(R.string.termux_drawer_summary_separator) + " ";
+        final TerminalSession session = mActivity.getCurrentSession();
+        final int pid = session != null ? session.getPid() : -1;
 
-        TerminalSession session = mActivity.getCurrentSession();
-        if (session != null) {
-            int pid = session.getPid();
-            String processName = SessionDetails.getForegroundProcessName(pid);
-            if (processName != null) parts.add(processName);
-            String workingDirectory = SessionDetails.getWorkingDirectory(pid);
-            if (workingDirectory != null) parts.add(workingDirectory);
+        // Use the SessionDetails cache synchronously when it is fresh, otherwise show the session count while
+        // the process details are read in the background.
+        String cachedShortDetails = pid > 0 ? SessionDetails.getCachedShortDetails(pid) : null;
+        if (pid <= 0 || cachedShortDetails != null) {
+            summaryView.setText(buildSummary(sessionsPart, cachedShortDetails, separator));
+            summaryView.setVisibility(View.VISIBLE);
+            return;
         }
 
-        summaryView.setText(SessionDetails.join(parts,
-            " " + mActivity.getString(R.string.termux_drawer_summary_separator) + " "));
+        summaryView.setText(sessionsPart);
         summaryView.setVisibility(View.VISIBLE);
+
+        final long generation = mGeneration;
+        try {
+            mDetailsExecutor.execute(() -> {
+                if (mDisposed || generation != mGeneration) return;
+                final String shortDetails = SessionDetails.getShortDetails(pid);
+                mMainHandler.post(() -> {
+                    if (mDisposed || generation != mGeneration || requestId != mSummaryRequestId) return;
+                    if (mActivity.getCurrentSession() != session) return;
+                    TextView currentView = mActivity.findViewById(R.id.drawer_summary);
+                    if (currentView == null) return;
+                    currentView.setText(buildSummary(sessionsPart, shortDetails, separator));
+                    currentView.setVisibility(View.VISIBLE);
+                });
+            });
+        } catch (RejectedExecutionException e) {
+            // The controller was disposed while the update was being scheduled, so there is nothing to show.
+        }
+    }
+
+    /**
+     * Read the details of the session of {@code pid} on the background executor, so that the rows of the
+     * session list never read {@code /proc} on the main thread.
+     *
+     * <p>The callback runs on the main thread only while the controller is alive, and its result is dropped
+     * when the controller is disposed before the read finishes. The caller still has to check that the view
+     * it wants to update is bound to the same session, since the list reuses its row views.</p>
+     */
+    void loadShortDetails(int pid, @NonNull ShortDetailsListener listener) {
+        if (mDisposed || pid <= 0) return;
+
+        final long generation = mGeneration;
+        try {
+            mDetailsExecutor.execute(() -> {
+                if (mDisposed || generation != mGeneration) return;
+                final String shortDetails = SessionDetails.getShortDetails(pid);
+                mMainHandler.post(() -> {
+                    if (mDisposed || generation != mGeneration) return;
+                    listener.onShortDetailsLoaded(shortDetails);
+                });
+            });
+        } catch (RejectedExecutionException e) {
+            // The controller was disposed while the read was being scheduled.
+        }
+    }
+
+    /** @return The header summary with the session count and the optional details of the current session. */
+    @NonNull
+    private static String buildSummary(@NonNull String sessionsPart, @Nullable String shortDetails,
+                                       @NonNull String separator) {
+        if (shortDetails == null || shortDetails.isEmpty()) return sessionsPart;
+
+        List<String> parts = new ArrayList<>(2);
+        parts.add(sessionsPart);
+        parts.add(shortDetails);
+        return SessionDetails.join(parts, separator);
     }
 
     private void notifyRowsChanged() {
@@ -428,6 +535,11 @@ public final class TerminalDrawerController {
     /** @return The accent color of the drawer, which marks the current session. */
     public int getAccentColor() {
         return mAccentColor;
+    }
+
+    /** @return The color of the title of a failed session, derived from the palette and kept readable. */
+    int getErrorColor() {
+        return mErrorColor;
     }
 
     /**

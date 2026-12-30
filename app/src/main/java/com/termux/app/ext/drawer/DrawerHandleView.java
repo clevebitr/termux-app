@@ -3,6 +3,7 @@ package com.termux.app.ext.drawer;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.Build;
@@ -15,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.view.ViewUtils;
 
 import java.util.Collections;
@@ -87,7 +89,12 @@ public final class DrawerHandleView extends View {
         mSwipeThreshold = ViewUtils.dpToPx(context, SWIPE_THRESHOLD_DP);
         mBarWidthPx = Math.round(ViewUtils.dpToPx(context, DrawerConfig.DEFAULT_HANDLE_WIDTH_DP));
         mBarLengthPx = Math.round(ViewUtils.dpToPx(context, DrawerConfig.DEFAULT_HANDLE_LENGTH_DP));
-        mPaint.setColor(0x73FFFFFF);
+        // The handle shows the accent of the palette at the default opacity until the controller applies the
+        // configured color, so even the unconfigured view does not carry a hardcoded white.
+        int accent = ColorResolver.getSessionColor(null, DrawerColorUtils.ACCENT_COLOR_NAME);
+        if (Color.alpha(accent) == 0) accent = ColorResolver.getSessionColor(null, ColorResolver.THEME_FOREGROUND);
+        mPaint.setColor(ColorResolver.replaceAlpha(accent,
+            DrawerConfig.DEFAULT_HANDLE_OPACITY_PERCENT / 100f));
     }
 
     public void setOnOpenDrawerListener(@Nullable OnOpenDrawerListener listener) {
