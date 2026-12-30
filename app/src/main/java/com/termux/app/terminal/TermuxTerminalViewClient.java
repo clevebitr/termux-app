@@ -410,9 +410,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             // Get the unmodified code point:
             int unicodeChar = e.getUnicodeChar(0);
 
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || unicodeChar == 'n'/* next */) {
+            // Switching sessions is configurable with the `next-session` and `previous-session` shortcuts, so it is
+            // not duplicated here; otherwise a removed or rebound shortcut would still take Ctrl+Alt+P/N.
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 mTermuxTerminalSessionActivityClient.switchToSession(true, true);
-            } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP || unicodeChar == 'p' /* previous */) {
+            } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
                 mTermuxTerminalSessionActivityClient.switchToSession(false, true);
             } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 mActivity.getDrawer().openDrawer(Gravity.LEFT);
