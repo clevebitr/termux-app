@@ -117,6 +117,7 @@ TermuxActivity（只做装配、生命周期转发与宿主接口）
 | `.agents/docs/api-index.md` | 已有 API 与工具类索引（含守卫测试与常见重复实现） | 新增、移动或废弃对外 API 时 |
 | `.agents/docs/extension-api.md` | 扩展框架的接口、槽位与迁移记录 | 扩展接口变化时 |
 | `.agents/docs/keyboard-compat.md` | 键盘与输入法兼容层的设计 | 输入路径变化时 |
+| `.agents/docs/ui-spec.md` | 界面设计规范：颜色、令牌、组件、键盘模型、状态与验收 | 新增或修改界面组件、颜色与形状令牌、键盘交互时 |
 
 - 新增类、接口或工具方法之前必须先查 `.agents/docs/api-index.md`，已登记的能力一律复用。
 - 代码级踩坑写入 `.agents/memories/codes/模块名-代码文件名.md`，并在对应代码处留下两行指针；架构级踩坑与

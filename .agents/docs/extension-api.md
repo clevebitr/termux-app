@@ -280,7 +280,7 @@ public final class ExtensionHost {
 | --- | --- | --- |
 | `Extension.onStart()` / `onStop()` | `ext/api/Extension.java` | 定时刷新类扩展在活动可见时才工作（状态栏的 tick） |
 | `Extension.onReload()` | 同上 | 属性或配色变化后重新读取配置 |
-| `ExtensionManager.onStart/onStop/onReload` | `ext/host/ExtensionManager.java` | 宿主转发上述回调，逐个扩展做异常隔离 |
+| `ExtensionManager.onStart/onStop/onReload` | `ext/host/ExtensionManager.java` | 宿主转发上述回调，逐个扩展做异常隔离；`onStart` 先 `apply` 再通知运行中的扩展，启动失败会合并进 `ExtensionHost` 状态 |
 | `Extension.slots()` / `ExtensionViewSlot` | `ext/api/` | 扩展声明接管的布局区域，见 §10.5 |
 | `ExtensionContext.view()` / `requestExtensionLayout()` | `ext/api/ExtensionContext.java` | 取槽位视图、请求宿主重排 |
 

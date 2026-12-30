@@ -21,8 +21,8 @@
 | `ExtensionSettingsPage` | `ext/api/ExtensionSettingsPage.java` | 设置页声明：`titleRes`、`xmlRes`、`fragmentClassName` | 不要在 `SettingsSearchIndex` 里手写扩展页面 |
 | `ExtensionViewSlot` | `ext/api/ExtensionViewSlot.java` | 布局区域声明：`viewId`、`viewName`、`description`；配合 `Extension.slots()` | 不要在宿主里另行接管同一视图，也不要接管终端视图与抽屉结构 |
 | `ExtensionLayoutHost` | `ext/api/ExtensionLayoutHost.java` | 宿主实现 `requestExtensionLayout()`，供扩展请求重排 | 不要再加 `onXxxLayoutChanged()` 之类按特性命名的钩子 |
-| `ExtensionHost` | `ext/host/ExtensionHost.java` | **扩展状态唯一来源**：`installed`/`statuses`/`stateOf`/`isRunning`/`disabledIds`/`extension`/**`find(Class)`**/**`findRunning(Class)`**/`dependentsOf`/`setEnabled` | 不要再写「读 SharedPreferences 判断扩展是否启用」的代码，也不要再用 `instanceof` 强转取扩展实例 |
-| `ExtensionManager` | `ext/host/ExtensionManager.java` | 扩展生命周期：`apply`/`onStart`/`onStop`/`onReload`/`destroy`，异常隔离 | 不要在 Activity 里逐个调用扩展的 `onEnable`/`onStart` |
+| `ExtensionHost` | `ext/host/ExtensionHost.java` | **扩展状态唯一来源**：`installed`/`statuses`/`stateOf`/`isRunning`/`disabledIds`/`extension`/**`find(Class)`**/**`findRunning(Class)`**/`dependentsOf`/`setEnabled`；合并 `ExtensionManager` 上报的启动失败（`FORCED_DISABLED`） | 不要再写「读 SharedPreferences 判断扩展是否启用」的代码，也不要再用 `instanceof` 强转取扩展实例 |
+| `ExtensionManager` | `ext/host/ExtensionManager.java` | 扩展生命周期：`apply`/`onStart`/`onStop`/`onReload`/`destroy`，异常隔离；`onStart` 先 `apply` 再启动运行中的扩展 | 不要在 Activity 里逐个调用扩展的 `onEnable`/`onStart` |
 | `ExtensionGraph` | `ext/host/ExtensionGraph.java` | 纯函数依赖解析：拓扑顺序、缺依赖、依赖环、级联 | 不要另写依赖排序 |
 | `ExtensionPreferences` | `ext/host/ExtensionPreferences.java` | 偏好层：`enabled.<id>` 读写、`applyPreferenceVisibility`（含空分类收起） | 不要另写「隐藏禁用扩展的设置项」 |
 | `ForkExtensions` | `ext/ForkExtensions.java` | 本构建的扩展登记表 | 不要在别处 `new` 扩展实例 |
@@ -66,7 +66,7 @@
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
 | `TerminalDrawerController` | `ext/drawer/TerminalDrawerController.java` | 抽屉配色、把手、开合模式、头部概要；`setUp`/`reloadConfig`/`openDrawer`/`updateColors`/`updateSummary`/`setSessionsListAdapter`/`dispose`（禁用时移除监听、锁定抽屉并隐藏把手） | 不要在 Activity 或适配器里另算抽屉颜色与把手位置 |
-| `TerminalSearchController` | `ext/search/TerminalSearchController.java` | 终端内搜索栏与搜索历史 | 不要另写搜索栏 |
+| `TerminalSearchController` | `ext/search/TerminalSearchController.java` | 终端内搜索栏与搜索历史；`setUp` 幂等、`release` 移除监听与延时回调 | 不要另写搜索栏 |
 | `TerminalSplitScreenController` | `ext/split/TerminalSplitScreenController.java` | 分屏状态与两窗格布局 | 不要在 Activity 里直接算分屏布局参数 |
 | `TerminalViewClient` 输入法钩子 | `terminal-view/TerminalViewClient.java`（只读模块，需求方已豁免） | `getInputType`/`getImeOptions` 默认返回入参，`TerminalView` 用它覆盖 `EditorInfo` | 不要在 `app/` 里另做 EditorInfo 注入；默认实现必须保持透传 |
 | `TermuxTerminalFrame` | `terminal/TermuxTerminalFrame.java` | 包装 `TerminalView`；按 `SecondaryButtonBehaviour`（`mouse-right-click` 属性）决定右键转发还是打开面板 | 不要去改只读模块的 `TerminalView`；行为由 `TermuxActivity.applySecondaryButtonBehaviour()` 注入 |
@@ -74,7 +74,7 @@
 | `TermuxSessionsListViewController` | `ext/drawer/TermuxSessionsListViewController.java` | 抽屉会话列表适配器（依赖 `TerminalDrawerController`） | 不要另写会话列表行布局逻辑 |
 | `TermuxTerminalViewClient` | `terminal/TermuxTerminalViewClient.java` | 终端视图事件（按键、软键盘、颜色、属性重载）与 `resolveInputType()` 输入类型判定 | 不要另写「切换软键盘」实现，用 `onToggleSoftKeyboardRequest()`；不要另拼 `InputType` 常量 |
 | `TerminalPaneHost` / `TwoPaneTerminalLayout` | `terminal/layout/` | 窗格宿主抽象：窗格数量、每个窗格的视图与客户端、活动窗格、按会话查窗格 | 不要直接持有 `TerminalView[]` 与活动索引；会话 attach/detach 与视图创建仍由活动负责 |
-| `TermuxTerminalSessionActivityClient` | `terminal/TermuxTerminalSessionActivityClient.java` | 会话增删与切换（`addNewSession`、`renameSession`、`switchToSession(forward, animate)`、`setCurrentSession`）；动画式切换在 `attachSession` 前后各取一次状态 | 不要直接操作 `TermuxService` 的会话列表；不要在 `app/` 内另写会话切换顺序 |
+| `TermuxTerminalSessionActivityClient` | `terminal/TermuxTerminalSessionActivityClient.java` | 会话增删与切换（`addNewSession`、`renameSession`、`switchToSession(forward, animate)`、`setCurrentSession`）；动画式切换在 `attachSession` 前后各取一次状态；`onDestroy` 清理延时滚动 | 不要直接操作 `TermuxService` 的会话列表；不要在 `app/` 内另写会话切换顺序 |
 | `SessionSwitchAnimator` | `terminal/SessionSwitchAnimator.java` | 会话切换动画：`Mode`（`slide`/`none`）解析、`capture()` 取旧帧位图、`play()` 旧帧滑出与新内容滑入、`cancel()` 立即结束；`DURATION_MS` 为 220ms | 不要再写第二个切换动画，也不要尝试从只读模块获取手指位移；只能在主线程使用且只能绑定一个终端视图 |
 | `SessionDetails` | `ext/drawer/SessionDetails.java` | 前台进程名、工作目录、短详情 | 不要另写 `/proc` 解析 |
 | `DrawerConfig` / `DrawerHandleView` / `DrawerColorUtils` | `ext/drawer/` | `drawer-*` 属性与把手视图 | 不要另解析 `drawer-*` |
@@ -191,8 +191,8 @@
 
 | 类 | 路径 | 职责 | 不要重复实现 |
 | --- | --- | --- | --- |
-| `TerminalDialogStyles` | `widget/TerminalDialogStyles.java` | 形状令牌（`DIALOG_CORNER_DP`/`ROW_CORNER_DP`）、dp 换算、主题色读取（`themeColor`）、对话框背景与行按下态 | 不要在别处写 `GradientDrawable` 圆角或 `obtainStyledAttributes` |
-| `TerminalDialogBuilder` | `widget/TerminalDialogBuilder.java` | 终端内对话框的窗口、标题、自动滚动正文（`setScrollable(false)` 供自带列表的调用方关闭）、按钮栏与尺寸限制（`Style` 描述配色与半径） | 不要新写 `Dialog` + `setLayout` + 透明窗口背景的组合 |
+| `TerminalDialogStyles` | `widget/TerminalDialogStyles.java` | 形状令牌（`DIALOG_CORNER_DP`/`ROW_CORNER_DP`）、dp 换算、主题色读取（`themeColor`）、对话框背景与行按下/焦点/选中态 | 不要在别处写 `GradientDrawable` 圆角或 `obtainStyledAttributes` |
+| `TerminalDialogBuilder` | `widget/TerminalDialogBuilder.java` | 终端内对话框的窗口、标题、自动滚动正文（`setScrollable(false)` 供自带列表的调用方关闭）、按钮栏与尺寸限制（`Style` 描述配色与半径）、可聚焦按钮与 `setOnDismissListener` 关闭清理 | 不要新写 `Dialog` + `setLayout` + 透明窗口背景的组合 |
 | `TerminalTextInputDialog` | `widget/TerminalTextInputDialog.java` | 跟随终端配色的单行文本输入（重命名/新建命名会话） | 不要回到只读模块的 `TextInputDialogUtils` |
 | `ThemeOverlay.Termux.Dialog` / `TermuxAlertDialogStyle` | `res/values/themes.xml` | 平台与 Material 3 对话框的圆角与按钮样式 | 不要再设 `shapeAppearanceOverlay` 试图改对话框圆角（对话框读 `alertDialogStyle` 的 `shapeAppearance`） |
 | `TermuxActivityRootView.WindowInsetsListener` | `terminal/TermuxActivityRootView.java` | 记录状态栏高度，其余 inset 交给根布局的 `fitsSystemWindows` | 不要在 inset 监听器里 `setPadding`：每次调用都会 `requestLayout`，键盘弹起时会与底部 margin 校正互相触发而闪烁；刘海模式见 `TermuxActivity.setDisplayCutoutMode()` |
