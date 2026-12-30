@@ -2,7 +2,6 @@ package com.termux.app.widget;
 
 import android.app.Activity;
 import android.app.Dialog;
-import android.graphics.Color;
 import android.text.Selection;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
@@ -22,9 +21,9 @@ import com.termux.view.TerminalView;
 /**
  * 目的 — 提供与终端配色一致的单行文本输入对话框，用于重命名会话与新建命名会话。
  *
- * <p>行为 — 背景、文字与提示色取自当前会话的配色方案（与抽屉同一来源），窗口由
- * {@link TerminalDialogBuilder} 绘制，因此使用 Material 3 圆角与配色方案强调色；输入框获得焦点并选中初始
- * 文本，回车等同点击确认按钮。</p>
+ * <p>行为 — 背景、文字、提示与强调色一次取自当前会话的配色快照（无会话时回退全局配色方案，与抽屉同一来源），
+ * 窗口由 {@link TerminalDialogBuilder} 绘制，因此使用 Material 3 圆角与配色方案强调色；输入框获得焦点并选中
+ * 初始文本，回车等同点击确认按钮。</p>
  *
  * <p>约束 — 只用于单行短文本；调用方负责在会话为空或文本为空时自行处理。对话框不使用只读模块的
  * {@code TextInputDialogUtils}，因为后者无法设置文字颜色。</p>
@@ -51,8 +50,8 @@ public final class TerminalTextInputDialog {
     public static void show(@NonNull Activity activity, @Nullable TerminalSession session,
                             @StringRes int titleText, @Nullable String initialText,
                             @StringRes int positiveText, @NonNull OnTextSetListener onPositive) {
-        int foregroundColor = foregroundOf(session);
-        int backgroundColor = backgroundColorOf(session, foregroundColor);
+        int foregroundColor = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int backgroundColor = TerminalDialogStyles.getBackgroundColor(null, foregroundColor, session);
 
         EditText input = new EditText(activity);
         input.setSingleLine();
@@ -73,8 +72,8 @@ public final class TerminalTextInputDialog {
         layout.addView(input);
 
         TerminalDialogBuilder.Style style = new TerminalDialogBuilder.Style(foregroundColor, backgroundColor,
-            TerminalDialogStyles.getAccentColor(null, foregroundColor), TerminalDialogStyles.DIALOG_CORNER_DP, 1,
-            15, false);
+            TerminalDialogStyles.getAccentColor(null, foregroundColor, session),
+            TerminalDialogStyles.DIALOG_CORNER_DP, 1, 15, false);
 
         TerminalDialogBuilder builder = TerminalDialogBuilder.create(activity, style)
             .setTitle(activity.getString(titleText))
@@ -111,22 +110,6 @@ public final class TerminalTextInputDialog {
         if (terminalView == null) return;
         terminalView.requestFocus();
         KeyboardUtils.hideSoftKeyboard(activity, terminalView);
-    }
-
-    /** @return The text color of the dialog, which is the foreground color of the color scheme. */
-    private static int foregroundOf(@Nullable TerminalSession session) {
-        int[] colors = session != null && session.getEmulator() != null
-            ? session.getEmulator().mColors.mCurrentColors : null;
-        if (colors != null) return colors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
-        return ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
-    }
-
-    /** @return The background of the dialog, which is the background color of the color scheme. */
-    private static int backgroundColorOf(@Nullable TerminalSession session, int foregroundColor) {
-        int[] colors = session != null && session.getEmulator() != null
-            ? session.getEmulator().mColors.mCurrentColors : null;
-        if (colors != null) return colors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND];
-        return TerminalDialogStyles.getBackgroundColor(null, foregroundColor);
     }
 
 }

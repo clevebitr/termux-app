@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.widget.TerminalDialogStyles;
+import com.termux.terminal.TerminalSession;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,11 +25,10 @@ import java.util.List;
  * 卡片不获取焦点、不拦截触摸，绘制在终端上方，因此不会改变终端网格或输入连接。</p>
  *
  * <p>约束 — 只负责显示，不处理按键；按键由 {@link KeyboardNavigationController} 解释。只能在主线程使用，
- * 颜色在每次渲染时从当前配色方案读取。</p>
+ * 颜色在每次渲染时从当前会话的配色快照读取，无会话时回退全局配色方案。视图与行在渲染之间复用。</p>
  */
 public final class KeyboardHintView extends LinearLayout {
 
-    private static final float CARD_CORNER_DP = TerminalDialogStyles.DIALOG_CORNER_DP;
     private static final float CARD_PADDING_HORIZONTAL_DP = 14;
     private static final float CARD_PADDING_VERTICAL_DP = 10;
     private static final float KEY_WIDTH_DP = 56;
@@ -79,23 +79,36 @@ public final class KeyboardHintView extends LinearLayout {
     }
 
     /**
-     * Replace the content of the card.
+     * Replace the content of the card with the colors of the global color scheme.
      *
      * @param title The name of the group that is shown, or {@code null} for the root level.
      * @param rows The lines to show.
      */
     public void render(@Nullable String title, @NonNull List<Row> rows, @Nullable String backKeys,
                        @Nullable String backLabel) {
+        render(title, rows, backKeys, backLabel, null);
+    }
+
+    /**
+     * Replace the content of the card with the colors of {@code session}, or of the global color scheme when
+     * there is no session.
+     *
+     * @param title The name of the group that is shown, or {@code null} for the root level.
+     * @param rows The lines to show.
+     * @param session The session whose palette is used for the foreground, the background and the accent.
+     */
+    public void render(@Nullable String title, @NonNull List<Row> rows, @Nullable String backKeys,
+                       @Nullable String backLabel, @Nullable TerminalSession session) {
         Context context = getContext();
-        int foreground = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
-        int background = ColorResolver.getThemeColor(ColorResolver.THEME_BACKGROUND);
-        int accent = ColorResolver.getThemeColor("cursor");
+        int foreground = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int background = TerminalDialogStyles.getBackgroundColor(null, foreground, session);
+        int accent = TerminalDialogStyles.getAccentColor(null, foreground, session);
 
         // The card background is updated in place, so a re-render does not allocate a new drawable.
         if (mBackgroundDrawable == null) {
             mBackgroundDrawable = new GradientDrawable();
             mBackgroundDrawable.setShape(GradientDrawable.RECTANGLE);
-            mBackgroundDrawable.setCornerRadius(TerminalDialogStyles.dp(context, CARD_CORNER_DP));
+            mBackgroundDrawable.setCornerRadius(TerminalDialogStyles.dialogCornerRadiusPx(context));
             setBackground(mBackgroundDrawable);
         }
         mBackgroundDrawable.setColor(background);

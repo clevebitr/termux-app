@@ -10,6 +10,8 @@
     <dimen name="termux_dialog_corner_radius">16dp</dimen>
     <!-- The corner radius of rows, cards and chips that are drawn inside a dialog or over the terminal. -->
     <dimen name="termux_row_corner_radius">12dp</dimen>
+    <!-- The corner radius of key caps, shortcut chips and other small controls. -->
+    <dimen name="termux_chip_corner_radius">8dp</dimen>
 
     <!-- The horizontal margin between a floating window and the edge of the screen. -->
     <dimen name="termux_dialog_margin">16dp</dimen>

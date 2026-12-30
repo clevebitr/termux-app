@@ -1,7 +1,6 @@
 package com.termux.app.ext.notifications;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
@@ -14,10 +13,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.core.theme.ColorResolver;
-import com.termux.shared.data.DataUtils;
+import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.view.ViewUtils;
-import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalNotification;
+import com.termux.terminal.TerminalSession;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -75,6 +74,9 @@ public class NotificationOverlayView extends FrameLayout {
 
     @NonNull
     private NotificationConfig mConfig = new NotificationConfig();
+    /** The session whose palette the cards follow, or {@code null} to fall back to the global color scheme. */
+    @Nullable
+    private TerminalSession mSession;
     @Nullable
     private OnNotificationActionListener mListener;
     /** The height of the status bar in pixels, so that the cards are not drawn over it. */
@@ -121,6 +123,24 @@ public class NotificationOverlayView extends FrameLayout {
         mListener = listener;
     }
 
+    /**
+     * Set the session whose palette the cards follow, so that their colors come from the same snapshot as
+     * the foreground, the background and the accent of the other terminal surfaces. Cards that are already
+     * shown are recolored in place.
+     */
+    public void setSession(@Nullable TerminalSession session) {
+        if (mSession == session) return;
+        mSession = session;
+
+        for (int i = 0; i < mCardsContainer.getChildCount(); i++) {
+            View child = mCardsContainer.getChildAt(i);
+            if (!(child instanceof NotificationCardView)) continue;
+            NotificationCardView card = (NotificationCardView) child;
+            TerminalNotification notification = card.getNotification();
+            if (notification != null) card.setCardStyle(getCardStyle(notification));
+        }
+    }
+
     /** Apply the configuration, which decides the corner that the cards are shown in and their width. */
     public void applyConfig(@NonNull NotificationConfig config) {
         mConfig = config;
@@ -138,7 +158,7 @@ public class NotificationOverlayView extends FrameLayout {
                 NotificationCardView card = (NotificationCardView) child;
                 applyCardWidth(card);
                 TerminalNotification notification = card.getNotification();
-                if (notification != null) applyCardStyle(card, notification);
+                if (notification != null) card.setCardStyle(getCardStyle(notification));
             }
         }
     }
@@ -166,8 +186,7 @@ public class NotificationOverlayView extends FrameLayout {
 
         NotificationCardView card = new NotificationCardView(getContext());
         card.setOnCardActionListener(mCardActionListener);
-        card.setNotification(notification);
-        applyCardStyle(card, notification);
+        card.setNotification(notification, getCardStyle(notification));
         applyCardWidth(card);
 
         // The newest card is added at the edge that it is shown at, so that the cards stack away from
@@ -194,8 +213,7 @@ public class NotificationOverlayView extends FrameLayout {
         NotificationCardView card = findCardById(notification.getId());
         if (card == null) return false;
 
-        card.setNotification(notification);
-        applyCardStyle(card, notification);
+        card.setNotification(notification, getCardStyle(notification));
         scheduleExpiry(card, notification);
         return true;
     }
@@ -348,17 +366,12 @@ public class NotificationOverlayView extends FrameLayout {
         }
     }
 
-    /** Apply the colors and metrics of {@code notification} to {@code card}. */
-    private void applyCardStyle(@NonNull NotificationCardView card, @NonNull TerminalNotification notification) {
-        card.setCardStyle(getCardStyle(notification));
-    }
-
-    /** @return The style that the card of {@code notification} is drawn with. */
+    /** @return The style that the card of {@code notification} is drawn with, from the session colors. */
     @NonNull
     private NotificationCardView.Style getCardStyle(@NonNull TerminalNotification notification) {
-        int foreground = ColorResolver.resolve(mConfig.foregroundColor, ColorResolver.THEME_FOREGROUND);
-        int background = getBackgroundColor(foreground);
-        int accent = getAccentColor(notification.getKind());
+        int foreground = ColorResolver.resolve(mConfig.foregroundColor, ColorResolver.THEME_FOREGROUND, mSession);
+        int background = TerminalDialogStyles.getBackgroundColor(mConfig.backgroundColor, foreground, mSession);
+        int accent = getAccentColor(notification.getKind(), foreground);
 
         return new NotificationCardView.Style(background, foreground, accent,
             Math.round(ViewUtils.dpToPx(getContext(), mConfig.cornerRadiusDp)),
@@ -371,23 +384,8 @@ public class NotificationOverlayView extends FrameLayout {
             mConfig.oscIcons);
     }
 
-    /**
-     * @return The background color of the cards, which is derived from the background color of the
-     *         color scheme if `notification-background-color` is not set, so that the cards are
-     *         visible on top of the terminal background.
-     */
-    private int getBackgroundColor(int foregroundColor) {
-        if (!DataUtils.isNullOrEmpty(mConfig.backgroundColor))
-            return ColorResolver.resolve(mConfig.backgroundColor, ColorResolver.THEME_BACKGROUND);
-
-        int backgroundColor = ColorResolver.getThemeColor(ColorResolver.THEME_BACKGROUND);
-        // Blend the background towards the foreground color, so that the cards are visible when the
-        // terminal background and the cards would otherwise have the same color.
-        return TerminalColorScheme.blendColors(backgroundColor, foregroundColor, 0.08);
-    }
-
-    /** @return The accent color of the cards of {@code kind}. */
-    private int getAccentColor(@NonNull TerminalNotification.Kind kind) {
+    /** @return The accent color of the cards of {@code kind}, resolved from the session palette. */
+    private int getAccentColor(@NonNull TerminalNotification.Kind kind, int foregroundColor) {
         String value;
         String defaultThemeColorName;
         switch (kind) {
@@ -410,10 +408,6 @@ public class NotificationOverlayView extends FrameLayout {
                 break;
         }
 
-        int accent = ColorResolver.resolve(value, defaultThemeColorName);
-        // An accent color of a color scheme without a color set for it can be fully transparent, in
-        // which case the card would have no visible accent bar, so fall back to an opaque color.
-        if (Color.alpha(accent) == 0) accent = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
-        return ColorResolver.replaceAlpha(accent, 0xFF);
+        return TerminalDialogStyles.getAccentColor(value, foregroundColor, defaultThemeColorName, mSession);
     }
 }

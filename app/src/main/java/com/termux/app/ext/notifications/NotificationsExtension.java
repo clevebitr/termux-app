@@ -296,7 +296,7 @@ public final class NotificationsExtension implements Extension {
         List<RecentNotifications.Entry> entries = mManager.getRecentNotifications().getEntries();
         NotificationConfig config = mManager.getConfig();
 
-        RecentNotificationsDialog.show(activity, config, entries, entry -> {
+        RecentNotificationsDialog.show(activity, activity.getCurrentSession(), config, entries, entry -> {
             if (entry.onOpen != null) {
                 entry.onOpen.run();
             } else {

@@ -26,8 +26,9 @@ import java.util.List;
  * 超过屏幕高度的七成时滚动；按钮栏为右对齐的强调色文字按钮，按下态与行一致。颜色仍取自终端配色方案，
  * 不随 Material 3 表面色变化。</p>
  *
- * <p>约束 — 只在主线程创建与显示；一个构建器只能显示一次。调用方负责设置标题之前准备好配色，标题与按钮
- * 的可读性依赖 {@link Style#foregroundColor} 与 {@link Style#accentColor} 的对比度。</p>
+ * <p>约束 — 只在主线程创建与显示；一个构建器只能显示一次。调用方负责在设置标题之前从同一会话配色快照
+ * 派生 {@link Style} 的前景、背景与强调色（无会话时回退全局配色方案），标题与按钮的可读性依赖
+ * {@link Style#foregroundColor} 与 {@link Style#accentColor} 的对比度。</p>
  */
 public final class TerminalDialogBuilder {
 

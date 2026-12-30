@@ -148,6 +148,7 @@ public final class TerminalNotificationManager {
      */
     public void reload() {
         mConfig = NotificationConfig.parseSnapshot(ConfigRepository.get().current());
+        syncOverlaySession();
         mOverlay.applyConfig(mConfig);
         mHistory.setCapacity(mConfig.historySize);
 
@@ -243,7 +244,13 @@ public final class TerminalNotificationManager {
         }
 
         if (actions != null) putActions(notification, actions);
+        syncOverlaySession();
         mOverlay.showNotification(notification);
+    }
+
+    /** Let the overlay follow the palette of the active session, or of the global color scheme without one. */
+    private void syncOverlaySession() {
+        mOverlay.setSession(mActivity.getCurrentSession());
     }
 
     /**

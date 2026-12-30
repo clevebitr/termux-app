@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -21,6 +22,7 @@ import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalNotification;
+import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
@@ -62,11 +64,24 @@ public final class RecentNotificationsDialog {
     public static void show(@NonNull Context context, @NonNull NotificationConfig config,
                             @NonNull List<RecentNotifications.Entry> entries,
                             @NonNull OnEntrySelectedListener listener, @NonNull Runnable onCleared) {
-        int foreground = ColorResolver.resolve(config.foregroundColor, ColorResolver.THEME_FOREGROUND);
+        show(context, null, config, entries, listener, onCleared);
+    }
+
+    /**
+     * Show the dialog with colors derived from {@code session} when it has a palette, falling back to the
+     * global color scheme otherwise.
+     *
+     * @param session The session whose palette the dialog follows, or {@code null} for the global scheme.
+     */
+    public static void show(@NonNull Context context, @Nullable TerminalSession session,
+                            @NonNull NotificationConfig config,
+                            @NonNull List<RecentNotifications.Entry> entries,
+                            @NonNull OnEntrySelectedListener listener, @NonNull Runnable onCleared) {
+        int foreground = ColorResolver.resolve(config.foregroundColor, ColorResolver.THEME_FOREGROUND, session);
         // The dialog is drawn with the accent color of informational notifications, while the entries
         // that are a failure or a warning are marked with their own accent color.
-        int accent = TerminalDialogStyles.getAccentColor(config.accentInfoColor, foreground);
-        int background = TerminalDialogStyles.getBackgroundColor(config.backgroundColor, foreground);
+        int accent = TerminalDialogStyles.getAccentColor(config.accentInfoColor, foreground, session);
+        int background = TerminalDialogStyles.getBackgroundColor(config.backgroundColor, foreground, session);
 
         LinearLayout list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -91,7 +106,7 @@ public final class RecentNotificationsDialog {
 
         final List<View> rows = new ArrayList<>();
         for (RecentNotifications.Entry entry : entries) {
-            View row = createRow(context, config, entry, foreground, accent);
+            View row = createRow(context, config, entry, foreground, accent, session);
             // The background carries the selected and pressed states of the row, so the selection change
             // only toggles the state of the affected rows.
             row.setBackground(TerminalDialogStyles.createRowBackground(context, accent));
@@ -218,7 +233,8 @@ public final class RecentNotificationsDialog {
     /** @return The row of {@code entry}, which shows the time, the title and the details of it. */
     @NonNull
     private static View createRow(@NonNull Context context, @NonNull NotificationConfig config,
-                                  @NonNull RecentNotifications.Entry entry, int foreground, int accent) {
+                                  @NonNull RecentNotifications.Entry entry, int foreground, int accent,
+                                  @Nullable TerminalSession session) {
         TerminalNotification notification = entry.notification;
 
         LinearLayout row = new LinearLayout(context);
@@ -234,7 +250,7 @@ public final class RecentNotificationsDialog {
         // A small accent bar marks the notifications that are a failure or a warning, like the cards do.
         if (notification.getKind() != TerminalNotification.Kind.INFO) {
             View bar = new View(context);
-            bar.setBackgroundColor(getKindAccentColor(config, notification.getKind(), foreground));
+            bar.setBackgroundColor(getKindAccentColor(config, notification.getKind(), foreground, session));
             LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
                 TerminalDialogStyles.dp(context, 3), ViewGroup.LayoutParams.MATCH_PARENT);
             barParams.setMarginEnd(TerminalDialogStyles.dp(context, 8));
@@ -278,17 +294,18 @@ public final class RecentNotificationsDialog {
 
     /** @return The accent color of the notifications of {@code kind}, like the one of their cards. */
     private static int getKindAccentColor(@NonNull NotificationConfig config,
-                                          @NonNull TerminalNotification.Kind kind, int foreground) {
+                                          @NonNull TerminalNotification.Kind kind, int foreground,
+                                          @Nullable TerminalSession session) {
         switch (kind) {
             case FAILURE:
-                return TerminalDialogStyles.getAccentColor(config.accentFailureColor, foreground);
+                return TerminalDialogStyles.getAccentColor(config.accentFailureColor, foreground, "color1", session);
             case SUCCESS:
-                return TerminalDialogStyles.getAccentColor(config.accentSuccessColor, foreground);
+                return TerminalDialogStyles.getAccentColor(config.accentSuccessColor, foreground, "color2", session);
             case WARNING:
-                return TerminalDialogStyles.getAccentColor(config.accentWarningColor, foreground);
+                return TerminalDialogStyles.getAccentColor(config.accentWarningColor, foreground, "color3", session);
             case INFO:
             default:
-                return TerminalDialogStyles.getAccentColor(config.accentInfoColor, foreground);
+                return TerminalDialogStyles.getAccentColor(config.accentInfoColor, foreground, "color4", session);
         }
     }
 

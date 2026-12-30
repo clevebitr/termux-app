@@ -14,6 +14,7 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.core.config.ConfigSnapshot;
 import com.termux.app.widget.TerminalDialogStyles;
+import com.termux.terminal.TerminalSession;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -291,7 +292,8 @@ public final class KeyboardNavigationController {
         ensureHintView();
         if (mHintView == null) return;
 
-        mHintView.render(title, rows, backKeys, backLabel);
+        TerminalSession session = mActivity.getCurrentSession();
+        mHintView.render(title, rows, backKeys, backLabel, session);
         RelativeLayout.LayoutParams layoutParams = (RelativeLayout.LayoutParams) mHintView.getLayoutParams();
         layoutParams.bottomMargin = TerminalDialogStyles.dp(mActivity, 16) + toolbarHeightPx();
         mHintView.setLayoutParams(layoutParams);

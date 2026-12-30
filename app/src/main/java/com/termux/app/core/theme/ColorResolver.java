@@ -9,6 +9,8 @@ import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalColorScheme;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TextStyle;
 
 import java.util.Locale;
@@ -47,14 +49,31 @@ public final class ColorResolver {
      *         {@link Color#WHITE} is returned only when no color scheme is loaded.
      */
     public static int resolve(@Nullable String value, @NonNull String defaultThemeColorName) {
-        if (DataUtils.isNullOrEmpty(value)) return getThemeColor(defaultThemeColorName);
+        return resolve(value, defaultThemeColorName, null);
+    }
 
-        Integer parsed = parseValueOrNull(value.trim());
+    /**
+     * Resolve the {@code value} of a color property against the colors of {@code session}.
+     *
+     * <p>An empty or invalid value and a {@code theme:<name>} reference use the colors of the current
+     * session when it has an emulator, and fall back to the global color scheme otherwise, so that every
+     * color of a surface is derived from the same session palette instead of mixing both sources.</p>
+     *
+     * @param value The property value, either a `#...` color, a `theme:<name>` reference or empty.
+     * @param defaultThemeColorName The color scheme color that is used if the value is empty or invalid.
+     * @param session The session whose current colors are used, or {@code null} for the global color scheme.
+     * @return The resolved color.
+     */
+    public static int resolve(@Nullable String value, @NonNull String defaultThemeColorName,
+                              @Nullable TerminalSession session) {
+        if (DataUtils.isNullOrEmpty(value)) return getSessionColor(session, defaultThemeColorName);
+
+        Integer parsed = parseValueOrNull(value.trim(), session);
         if (parsed != null) return parsed;
 
         Logger.logError(LOG_TAG, "Invalid color \"" + value + "\", using the \""
             + defaultThemeColorName + "\" color of the color scheme instead");
-        return getThemeColor(defaultThemeColorName);
+        return getSessionColor(session, defaultThemeColorName);
     }
 
     /**
@@ -74,7 +93,7 @@ public final class ColorResolver {
     public static int resolve(@Nullable String value, int fallbackColor, @Nullable String propertyName) {
         if (DataUtils.isNullOrEmpty(value)) return fallbackColor;
 
-        Integer parsed = parseValueOrNull(value.trim());
+        Integer parsed = parseValueOrNull(value.trim(), null);
         if (parsed != null) return parsed;
 
         String location = propertyName == null ? "" : " defined for the \"" + propertyName + "\" property";
@@ -84,9 +103,9 @@ public final class ColorResolver {
     }
 
     @Nullable
-    private static Integer parseValueOrNull(@NonNull String trimmedValue) {
+    private static Integer parseValueOrNull(@NonNull String trimmedValue, @Nullable TerminalSession session) {
         if (trimmedValue.toLowerCase(Locale.ROOT).startsWith(THEME_COLOR_PREFIX))
-            return getThemeColor(trimmedValue.substring(THEME_COLOR_PREFIX.length()).trim());
+            return getSessionColor(session, trimmedValue.substring(THEME_COLOR_PREFIX.length()).trim());
 
         try {
             return Color.parseColor(trimmedValue);
@@ -112,6 +131,40 @@ public final class ColorResolver {
 
         Logger.logError(LOG_TAG, "Unknown color scheme color \"" + name + "\", using the foreground color instead");
         return colorScheme.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND];
+    }
+
+    /**
+     * Resolve the color named {@code name} from the current colors of {@code session}.
+     *
+     * <p>The names are the same as {@link #getThemeColor(String)}: {@code foreground}, {@code background},
+     * {@code cursor} and {@code color0} to {@code color255}. When the session has no emulator or its current
+     * colors are not available, the global color scheme is used by {@link #getThemeColor(String)}.</p>
+     *
+     * @param session The session whose current palette is read, or {@code null} for the global color scheme.
+     * @param name The name of the color scheme color.
+     * @return The color of the current palette of the session, or of the global color scheme without one.
+     */
+    public static int getSessionColor(@Nullable TerminalSession session, @Nullable String name) {
+        int[] colors = getSessionColors(session);
+        if (colors == null || name == null) return getThemeColor(name);
+
+        int index = themeColorIndex(name.trim().toLowerCase(Locale.ROOT));
+        if (index >= 0 && index < colors.length) return colors[index];
+
+        Logger.logError(LOG_TAG, "Unknown color scheme color \"" + name + "\", using the foreground color instead");
+        return colors[TextStyle.COLOR_INDEX_FOREGROUND];
+    }
+
+    /** @return The current palette of {@code session}, or {@code null} when it has no available palette. */
+    @Nullable
+    private static int[] getSessionColors(@Nullable TerminalSession session) {
+        if (session == null) return null;
+        TerminalEmulator emulator = session.getEmulator();
+        if (emulator == null || emulator.mColors == null) return null;
+
+        int[] colors = emulator.mColors.mCurrentColors;
+        if (colors == null || colors.length < TextStyle.NUM_INDEXED_COLORS) return null;
+        return colors;
     }
 
     /** @return The palette index for the normalized name, or -1 if the name is not a valid color name. */
@@ -191,5 +244,33 @@ public final class ColorResolver {
         int currentAlpha = (color >>> 24) & 0xFF;
         int colorAlpha = Math.round(currentAlpha * Math.max(0f, Math.min(1f, factor)));
         return replaceAlpha(color, colorAlpha);
+    }
+
+    /**
+     * Blend the {@code overlay} color into the {@code base} color by {@code ratio}.
+     *
+     * <p>Every ARGB channel is interpolated linearly and rounded to the nearest integer, and the ratio is
+     * clamped to the range from 0 to 1. This is the only color blending implementation of the app: dialogs,
+     * notification cards and other terminal surfaces must call this method instead of using
+     * {@code TerminalColorScheme.blendColors} or keeping a local copy.</p>
+     *
+     * @param base The color to blend into.
+     * @param overlay The color to blend over the base color.
+     * @param ratio The ratio of the overlay color, clamped to 0..1.
+     * @return The blended color.
+     */
+    public static int blendColors(int base, int overlay, float ratio) {
+        float clampedRatio = Math.max(0f, Math.min(1f, ratio));
+        int alpha = blendChannel(base, overlay, clampedRatio, 24);
+        int red = blendChannel(base, overlay, clampedRatio, 16);
+        int green = blendChannel(base, overlay, clampedRatio, 8);
+        int blue = blendChannel(base, overlay, clampedRatio, 0);
+        return (alpha << 24) | (red << 16) | (green << 8) | blue;
+    }
+
+    private static int blendChannel(int base, int overlay, float ratio, int shift) {
+        int baseChannel = (base >>> shift) & 0xFF;
+        int overlayChannel = (overlay >>> shift) & 0xFF;
+        return Math.round(baseChannel + (overlayChannel - baseChannel) * ratio);
     }
 }

@@ -18,7 +18,7 @@ import com.termux.R;
 import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.view.ViewUtils;
-import com.termux.terminal.TerminalColorScheme;
+import com.termux.terminal.TerminalSession;
 
 /**
  * The colors, the shapes and the drawables that the dialogs of the fork share, like the terminal context menu,
@@ -31,6 +31,8 @@ public final class TerminalDialogStyles {
     public static final int DIALOG_CORNER_DP = 16;
     /** The rounding of a row, a card or a chip inside a dialog, which is the medium corner size of Material 3. */
     public static final int ROW_CORNER_DP = 12;
+    /** The fraction of the foreground color that is blended into a default background to separate it from the terminal. */
+    private static final float BACKGROUND_BLEND_RATIO = 0.10f;
 
     private TerminalDialogStyles() {
     }
@@ -43,6 +45,11 @@ public final class TerminalDialogStyles {
     /** @return The corner radius of a row, a card or a chip in pixels, from the shape tokens of the app. */
     public static int rowCornerRadiusPx(@NonNull Context context) {
         return context.getResources().getDimensionPixelSize(R.dimen.termux_row_corner_radius);
+    }
+
+    /** @return The corner radius of a key cap, a shortcut chip or a small control in pixels. */
+    public static int chipCornerRadiusPx(@NonNull Context context) {
+        return context.getResources().getDimensionPixelSize(R.dimen.termux_chip_corner_radius);
     }
 
     /** @return The horizontal margin between a dialog and the edge of the screen in pixels. */
@@ -65,20 +72,48 @@ public final class TerminalDialogStyles {
         return context.getResources().getDimensionPixelSize(R.dimen.termux_dialog_button_height);
     }
 
-    /** @return The background color of a dialog, which is derived from the color scheme if not set. */
+    /** @return The background color of a dialog, which is derived from the global color scheme if not set. */
     public static int getBackgroundColor(@Nullable String value, int foregroundColor) {
-        if (!DataUtils.isNullOrEmpty(value))
-            return ColorResolver.resolve(value, ColorResolver.THEME_BACKGROUND);
-
-        int backgroundColor = ColorResolver.getThemeColor(ColorResolver.THEME_BACKGROUND);
-        // Blend the background towards the foreground color, so that the dialog is visible when it would
-        // otherwise have the same color as the terminal background behind it.
-        return TerminalColorScheme.blendColors(backgroundColor, foregroundColor, 0.10);
+        return getBackgroundColor(value, foregroundColor, null);
     }
 
-    /** @return The accent color of a dialog, which is the `color4` of the color scheme by default. */
+    /**
+     * @return The background color of a dialog, which follows the palette of {@code session} when it is
+     *         available and is derived from the global color scheme otherwise.
+     */
+    public static int getBackgroundColor(@Nullable String value, int foregroundColor,
+                                         @Nullable TerminalSession session) {
+        if (!DataUtils.isNullOrEmpty(value))
+            return ColorResolver.resolve(value, ColorResolver.THEME_BACKGROUND, session);
+
+        int backgroundColor = ColorResolver.getSessionColor(session, ColorResolver.THEME_BACKGROUND);
+        // Blend the background towards the foreground color with the shared ratio and blending function, so
+        // that the surface is visible when it would otherwise have the same color as the terminal behind it.
+        return ColorResolver.blendColors(backgroundColor, foregroundColor, BACKGROUND_BLEND_RATIO);
+    }
+
+    /** @return The accent color of a dialog, which is the `color4` of the global color scheme by default. */
     public static int getAccentColor(@Nullable String value, int foregroundColor) {
-        int accent = ColorResolver.resolve(value, "color4");
+        return getAccentColor(value, foregroundColor, "color4", null);
+    }
+
+    /**
+     * @return The accent color of a dialog, which is the `color4` of the palette of {@code session} when it
+     *         is available.
+     */
+    public static int getAccentColor(@Nullable String value, int foregroundColor,
+                                     @Nullable TerminalSession session) {
+        return getAccentColor(value, foregroundColor, "color4", session);
+    }
+
+    /**
+     * @return The accent color of a surface of {@code session}, with {@code defaultThemeColorName} as the
+     *         palette color when {@code value} is empty or invalid.
+     */
+    public static int getAccentColor(@Nullable String value, int foregroundColor,
+                                     @NonNull String defaultThemeColorName,
+                                     @Nullable TerminalSession session) {
+        int accent = ColorResolver.resolve(value, defaultThemeColorName, session);
         // An accent color of a color scheme without a color set for it can be fully transparent, in which
         // case the border would not be visible, so fall back to the foreground color.
         if (Color.alpha(accent) == 0) accent = foregroundColor;
@@ -120,7 +155,7 @@ public final class TerminalDialogStyles {
      */
     @NonNull
     public static StateListDrawable createRowBackground(@NonNull Context context, int accentColor) {
-        return createRowBackground(context, accentColor, ROW_CORNER_DP);
+        return createRowBackgroundPx(context, accentColor, rowCornerRadiusPx(context));
     }
 
     /**
@@ -131,8 +166,13 @@ public final class TerminalDialogStyles {
      */
     @NonNull
     public static StateListDrawable createRowBackground(@NonNull Context context, int accentColor, int cornerRadiusDp) {
+        return createRowBackgroundPx(context, accentColor, dp(context, cornerRadiusDp));
+    }
+
+    @NonNull
+    private static StateListDrawable createRowBackgroundPx(@NonNull Context context, int accentColor,
+                                                           int cornerRadiusPx) {
         StateListDrawable background = new StateListDrawable();
-        int cornerRadiusPx = dp(context, cornerRadiusDp);
 
         GradientDrawable pressed = new GradientDrawable();
         pressed.setShape(GradientDrawable.RECTANGLE);

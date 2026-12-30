@@ -151,22 +151,25 @@ public final class NotificationConfig {
     /** The maximum number of lines of the body of a card. */
     public int bodyMaxLines = DEFAULT_BODY_MAX_LINES;
 
-    /** The background color of the cards, empty to derive it from the color scheme. */
+    /**
+     * The background color of the cards, empty to derive it from the palette of the active session (falling
+     * back to the global color scheme). A `theme:` reference is also resolved against that palette.
+     */
     @NonNull
     public String backgroundColor = "";
-    /** The text color of the cards, empty to use the foreground color of the color scheme. */
+    /** The text color of the cards, empty to use the foreground color of the active session palette. */
     @NonNull
     public String foregroundColor = "";
-    /** The accent color of failed commands, empty to use the `color1` of the color scheme. */
+    /** The accent color of failed commands, empty to use the `color1` of the active session palette. */
     @NonNull
     public String accentFailureColor = "";
-    /** The accent color of successful commands, empty to use the `color2` of the color scheme. */
+    /** The accent color of successful commands, empty to use the `color2` of the active session palette. */
     @NonNull
     public String accentSuccessColor = "";
-    /** The accent color of warnings, empty to use the `color3` of the color scheme. */
+    /** The accent color of warnings, empty to use the `color3` of the active session palette. */
     @NonNull
     public String accentWarningColor = "";
-    /** The accent color of informational notifications, empty to use the `color4` of the color scheme. */
+    /** The accent color of informational notifications, empty to use the `color4` of the active session palette. */
     @NonNull
     public String accentInfoColor = "";
 

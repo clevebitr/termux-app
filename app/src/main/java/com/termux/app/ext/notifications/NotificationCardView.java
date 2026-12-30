@@ -250,10 +250,21 @@ public class NotificationCardView extends FrameLayout {
         buttonsParams.topMargin = dp(6);
         mContent.addView(mButtonsContainer, buttonsParams);
 
-        // Apply the default style, so that a card that is added to a layout without a style does not
-        // look broken, like in the layout preview of an ide.
-        setCardStyle(new Style(0xFF000000, 0xFFFFFFFF, 0xFFFF5252,
-            0, 0, dp(1), dp(4), true, 2, 13, false));
+        // Apply the default style, derived from the color scheme and matching the defaults of
+        // NotificationConfig, so that a card that is added to a layout without a style does not look broken,
+        // like in the layout preview of an ide.
+        int foreground = ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
+        int background = TerminalDialogStyles.getBackgroundColor(null, foreground);
+        int accent = TerminalDialogStyles.getAccentColor(null, foreground);
+        setCardStyle(new Style(background, foreground, accent,
+            TerminalDialogStyles.rowCornerRadiusPx(context),
+            dp(NotificationConfig.DEFAULT_ELEVATION_DP),
+            dp(NotificationConfig.DEFAULT_BORDER_WIDTH_DP),
+            dp(NotificationConfig.DEFAULT_ACCENT_WIDTH_DP),
+            true,
+            NotificationConfig.DEFAULT_BODY_MAX_LINES,
+            NotificationConfig.DEFAULT_FONT_SIZE_SP,
+            false));
     }
 
     /** Set the listener that is called when the user interacts with the card. */
@@ -283,16 +294,33 @@ public class NotificationCardView extends FrameLayout {
     /** Set the notification that the card shows. */
     public void setNotification(@NonNull TerminalNotification notification) {
         mNotification = notification;
+        applyNotificationText(notification);
+        updateIcon();
+        updateButtons();
+    }
 
+    /**
+     * Set the notification and the style of the card together, so that the buttons of the notification are
+     * built once instead of once for the notification and again for the style.
+     */
+    public void setNotification(@NonNull TerminalNotification notification, @NonNull Style style) {
+        mNotification = notification;
+        mStyle = style;
+        applyNotificationText(notification);
+        applyCardStyle(style);
+        updateIcon();
+        updateButtons();
+        invalidate();
+    }
+
+    /** Apply the text and the content description of {@code notification} to the text views. */
+    private void applyNotificationText(@NonNull TerminalNotification notification) {
         setTextViewText(mTitleView, notification.getTitle());
         setTextViewText(mBodyView, notification.getBody());
         setTextViewText(mMetaView, notification.getMeta());
 
         setContentDescription(notification.getTitle() != null ? notification.getTitle()
             : notification.getBody() != null ? notification.getBody() : "");
-
-        updateIcon();
-        updateButtons();
     }
 
     /** Show the icon of the notification if it has one and the configuration allows it. */
@@ -361,7 +389,14 @@ public class NotificationCardView extends FrameLayout {
     /** Apply the colors and metrics of the card, like the corner radius and the border. */
     public void setCardStyle(@NonNull Style style) {
         mStyle = style;
+        applyCardStyle(style);
+        updateIcon();
+        updateButtons();
+        invalidate();
+    }
 
+    /** Apply the drawable, the metrics and the text colors of {@code style} without rebuilding the buttons. */
+    private void applyCardStyle(@NonNull Style style) {
         GradientDrawable background = new GradientDrawable();
         background.setShape(GradientDrawable.RECTANGLE);
         background.setCornerRadius(style.cornerRadiusPx);
@@ -402,11 +437,6 @@ public class NotificationCardView extends FrameLayout {
         mCloseView.setTextColor(ColorResolver.scaleAlpha(style.foregroundColor, 0.65f));
 
         mBodyView.setMaxLines(style.bodyMaxLines);
-
-        updateIcon();
-        updateButtons();
-
-        invalidate();
     }
 
     /** @return Whether the card is being animated away, so that it must not be dismissed again. */

@@ -33,7 +33,6 @@ import com.termux.app.widget.TerminalDialogBuilder;
 import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.terminal.TerminalSession;
-import com.termux.terminal.TextStyle;
 import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
@@ -68,7 +67,6 @@ public final class ShellCommandPalette {
     private static final float ROW_PADDING_VERTICAL_DP = 10;
     private static final float TITLE_FONT_SIZE_SP = 14;
     private static final float CATEGORY_FONT_SIZE_SP = 11;
-    private static final float CHIP_CORNER_RADIUS_DP = 8;
 
     private ShellCommandPalette() {
     }
@@ -80,9 +78,9 @@ public final class ShellCommandPalette {
 
         // The palette follows the terminal color scheme, like the sessions drawer and the context menu, so the
         // colors are resolved once and handed to the views instead of coming from the app theme.
-        int foreground = foregroundOf(session);
-        int background = TerminalDialogStyles.getBackgroundColor(null, foreground);
-        int accent = TerminalDialogStyles.getAccentColor(null, foreground);
+        int foreground = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int background = TerminalDialogStyles.getBackgroundColor(null, foreground, session);
+        int accent = TerminalDialogStyles.getAccentColor(null, foreground, session);
 
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -280,13 +278,6 @@ public final class ShellCommandPalette {
         KeyboardUtils.hideSoftKeyboard(activity, terminalView);
     }
 
-    /** @return The text color of the palette, which is the foreground color of the color scheme. */
-    private static int foregroundOf(@NonNull TerminalSession session) {
-        int[] colors = session.getEmulator() != null ? session.getEmulator().mColors.mCurrentColors : null;
-        if (colors != null) return colors[TextStyle.COLOR_INDEX_FOREGROUND];
-        return ColorResolver.getThemeColor(ColorResolver.THEME_FOREGROUND);
-    }
-
     /** @return The search field of the palette, which is the header of the window. */
     @NonNull
     private static EditText createInput(@NonNull Activity activity, int foregroundColor) {
@@ -478,7 +469,7 @@ public final class ShellCommandPalette {
 
             GradientDrawable chip = new GradientDrawable();
             chip.setShape(GradientDrawable.RECTANGLE);
-            chip.setCornerRadius(TerminalDialogStyles.dp(mActivity, CHIP_CORNER_RADIUS_DP));
+            chip.setCornerRadius(TerminalDialogStyles.chipCornerRadiusPx(mActivity));
             chip.setColor(ColorResolver.scaleAlpha(mAccentColor, 0.16f));
             shortcut.setBackground(chip);
 
