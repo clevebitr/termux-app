@@ -18,35 +18,39 @@ import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
+import androidx.drawerlayout.widget.DrawerLayout;
+
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import com.termux.R;
+import com.termux.app.ForkInfo;
 import com.termux.app.TermuxActivity;
 import com.termux.app.ext.host.ExtensionHost;
 import com.termux.app.ext.volumekeys.VolumeKeyActions;
 import com.termux.app.ext.volumekeys.VolumeKeysExtension;
+import com.termux.app.models.UserAction;
+import com.termux.app.terminal.io.KeyboardShortcut;
+import com.termux.shared.activities.ReportActivity;
+import com.termux.shared.android.AndroidUtils;
+import com.termux.shared.data.DataUtils;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.interact.ShareUtils;
+import com.termux.shared.logger.Logger;
+import com.termux.shared.markdown.MarkdownUtils;
+import com.termux.shared.models.ReportInfo;
 import com.termux.shared.shell.ShellUtils;
 import com.termux.shared.termux.TermuxBootstrap;
-import com.termux.shared.termux.terminal.TermuxTerminalViewClientBase;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.TermuxUtils;
+import com.termux.shared.termux.data.TermuxUrlUtils;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
 import com.termux.shared.termux.extrakeys.SpecialButton;
-import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
-import com.termux.shared.android.AndroidUtils;
-import com.termux.app.ForkInfo;
-import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.activities.ReportActivity;
-import com.termux.shared.models.ReportInfo;
-import com.termux.app.models.UserAction;
-import com.termux.app.terminal.io.KeyboardShortcut;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
-import com.termux.shared.data.DataUtils;
-import com.termux.shared.logger.Logger;
-import com.termux.shared.markdown.MarkdownUtils;
-import com.termux.shared.termux.TermuxUtils;
-import com.termux.shared.termux.data.TermuxUrlUtils;
+import com.termux.shared.termux.terminal.TermuxTerminalViewClientBase;
+import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.KeyHandler;
@@ -54,16 +58,12 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
-import androidx.annotation.NonNull;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-
-import androidx.drawerlayout.widget.DrawerLayout;
 
 public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
@@ -459,24 +459,22 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     /** Handle dedicated volume buttons as virtual keys if applicable. */
     private boolean handleVirtualKeys(int keyCode, KeyEvent event, boolean down) {
+        if (keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && keyCode != KeyEvent.KEYCODE_VOLUME_UP) return false;
+        if (mActivity.getProperties().areVirtualVolumeKeysDisabled()) return false;
+
+        // The actions of the volume keys belong to the extension, so a disabled extension leaves the keys to
+        // the system, which changes the volume as on any other app.
+        VolumeKeysExtension extension = ExtensionHost.get(mActivity).findRunning(VolumeKeysExtension.class);
+        if (extension == null) return false;
+
         InputDevice inputDevice = event.getDevice();
-        if (mActivity.getProperties().areVirtualVolumeKeysDisabled()) {
-            return false;
-        } else if (ExtensionHost.get(mActivity).findRunning(VolumeKeysExtension.class) == null) {
-            // The actions of the volume keys belong to the extension, so a disabled extension leaves the keys to
-            // the system, which changes the volume as on any other app.
-            return false;
-        } else if (inputDevice != null && inputDevice.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
+        if (inputDevice != null && inputDevice.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
             // Do not steal dedicated buttons from a full external keyboard.
             return false;
-        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            handleVolumeKey(false, event, down);
-            return true;
-        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-            handleVolumeKey(true, event, down);
-            return true;
         }
-        return false;
+
+        handleVolumeKey(extension, keyCode == KeyEvent.KEYCODE_VOLUME_UP, event, down);
+        return true;
     }
 
     /**
@@ -490,7 +488,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * {@link TermuxPropertyConstants#IVALUE_VOLUME_KEY_ACTION_NONE} one, in which case the single press
      * action is also performed on release.
      */
-    private void handleVolumeKey(boolean isVolumeUp, KeyEvent event, boolean down) {
+    private void handleVolumeKey(@NonNull VolumeKeysExtension extension, boolean isVolumeUp, KeyEvent event,
+                                 boolean down) {
         String action = mActivity.getProperties().getVolumeKeyAction(isVolumeUp, false);
         boolean isDefaultAction = TermuxPropertyConstants.IVALUE_VOLUME_KEY_ACTION_DEFAULT.equals(action);
 
@@ -508,14 +507,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 String longAction = mActivity.getProperties().getVolumeKeyAction(isVolumeUp, true);
                 if (!TermuxPropertyConstants.IVALUE_VOLUME_KEY_ACTION_NONE.equals(longAction)) {
                     mVolumeKeyLongPressTriggered = true;
-                    performVolumeKeyAction(longAction, isVolumeUp);
+                    performVolumeKeyAction(extension, longAction, isVolumeUp);
                 }
             }
         } else {
             // Always clear the virtual modifier, since the action may have been changed while the key
             // was held down, in which case the single press action was not applied on release.
             setVirtualVolumeKeyDown(isVolumeUp, false);
-            if (!mVolumeKeyLongPressTriggered) performVolumeKeyAction(action, isVolumeUp);
+            if (!mVolumeKeyLongPressTriggered) performVolumeKeyAction(extension, action, isVolumeUp);
             mVolumeKeyLongPressTriggered = false;
         }
     }
@@ -535,11 +534,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * <p>{@link TermuxPropertyConstants#IVALUE_VOLUME_KEY_ACTION_DEFAULT} does not have to do anything, since the
      * virtual modifier is applied by {@link #handleVolumeKey} when the key is pressed and released.</p>
      */
-    private void performVolumeKeyAction(String action, boolean isVolumeUp) {
+    private void performVolumeKeyAction(@NonNull VolumeKeysExtension extension, String action, boolean isVolumeUp) {
         if (action == null) return;
 
-        VolumeKeysExtension extension = ExtensionHost.get(mActivity).findRunning(VolumeKeysExtension.class);
-        if (extension != null) extension.perform(mActivity, mVolumeKeyActionHost, action, isVolumeUp);
+        extension.perform(mActivity, mVolumeKeyActionHost, action, isVolumeUp);
     }
 
     /** The behaviours that a volume key action may trigger, implemented by this client. */

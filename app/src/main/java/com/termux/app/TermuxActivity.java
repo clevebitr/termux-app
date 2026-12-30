@@ -1155,9 +1155,18 @@ public final class TermuxActivity extends AppCompatActivity
     public TerminalView getTerminalViewForSession(@Nullable TerminalSession session) {
         if (session == null) return null;
 
+        boolean splitScreenResolved = false;
+        boolean splitScreenEnabled = false;
         for (int i = 0; i < mPanes.getPaneCount(); i++) {
             // The secondary pane is hidden when split screen is disabled, so it must not be redrawn.
-            if (i != 0 && (splitScreenExtension() == null || !splitScreenExtension().isEnabled())) continue;
+            if (i != 0) {
+                if (!splitScreenResolved) {
+                    splitScreenResolved = true;
+                    SplitScreenExtension splitScreen = splitScreenExtension();
+                    splitScreenEnabled = splitScreen != null && splitScreen.isEnabled();
+                }
+                if (!splitScreenEnabled) continue;
+            }
             TerminalView terminalView = mPanes.getView(i);
             if (terminalView != null && terminalView.getCurrentSession() == session) return terminalView;
         }
