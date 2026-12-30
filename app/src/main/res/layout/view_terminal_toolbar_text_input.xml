@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The text color and the selection highlight are set from the terminal toolbar color scheme by
+     TermuxActivity.setTerminalToolbarTextInputViewColors(), so no fixed colors are set here. -->
 <EditText xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/terminal_toolbar_text_input"
@@ -8,8 +10,6 @@
     android:maxLines="1"
     android:inputType="text"
     android:importantForAutofill="no"
-    android:textColor="@android:color/white"
-    android:textColorHighlight="@android:color/darker_gray"
     android:paddingTop="0dp"
     android:textCursorDrawable="@null"
     android:paddingBottom="0dp"

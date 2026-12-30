@@ -75,11 +75,12 @@
 
                 </FrameLayout>
 
+                <!-- The divider is colored from the active session color scheme by
+                     TerminalSplitScreenController, so no fixed color is set in the layout. -->
                 <View
                     android:id="@+id/terminal_split_divider"
                     android:layout_width="match_parent"
                     android:layout_height="4dp"
-                    android:background="#40808080"
                     android:visibility="gone" />
 
                 <FrameLayout
@@ -302,11 +303,12 @@
             android:background="@drawable/bg_terminal_search_bar"
             android:elevation="4dp"
             android:gravity="center_vertical"
+            android:minHeight="48dp"
             android:orientation="horizontal"
             android:paddingStart="8dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="2dp"
-            android:paddingBottom="2dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:visibility="gone">
 
             <EditText
@@ -320,17 +322,17 @@
                 android:importantForAutofill="no"
                 android:inputType="text"
                 android:maxLines="1"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textColorHint="?android:attr/textColorHint"
+                android:minHeight="48dp"
                 android:textSize="14sp" />
 
             <Button
                 android:id="@+id/terminal_search_case_button"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:contentDescription="@string/action_search_case_sensitive"
-                android:minWidth="36dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/action_search_case_sensitive_symbol"
                 android:textSize="13sp" />
@@ -339,9 +341,10 @@
                 android:id="@+id/terminal_search_regex_button"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:contentDescription="@string/action_search_regex"
-                android:minWidth="36dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/action_search_regex_symbol"
                 android:textSize="13sp" />
@@ -349,10 +352,10 @@
             <ImageButton
                 android:id="@+id/terminal_search_history_button"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:contentDescription="@string/action_search_history"
-                android:padding="6dp"
+                android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_search_history" />
 
@@ -361,16 +364,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
-                android:textColor="?android:attr/textColorSecondary"
                 android:textSize="12sp" />
 
             <Button
                 android:id="@+id/terminal_search_previous_button"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:contentDescription="@string/action_search_previous"
-                android:minWidth="36dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/action_search_previous_symbol" />
 
@@ -378,9 +381,10 @@
                 android:id="@+id/terminal_search_next_button"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:contentDescription="@string/action_search_next"
-                android:minWidth="36dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/action_search_next_symbol" />
 
@@ -388,9 +392,10 @@
                 android:id="@+id/terminal_search_close_button"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:contentDescription="@string/action_search_close"
-                android:minWidth="36dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/action_search_close_symbol" />
 

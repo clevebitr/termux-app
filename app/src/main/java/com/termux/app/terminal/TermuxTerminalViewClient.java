@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import android.annotation.SuppressLint;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -15,27 +16,28 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.EditText;
-import android.widget.ListView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.drawerlayout.widget.DrawerLayout;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-
 import com.termux.R;
 import com.termux.app.ForkInfo;
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.app.ext.host.ExtensionHost;
 import com.termux.app.ext.volumekeys.VolumeKeyActions;
 import com.termux.app.ext.volumekeys.VolumeKeysExtension;
 import com.termux.app.models.UserAction;
 import com.termux.app.terminal.io.KeyboardShortcut;
+import com.termux.app.widget.TerminalDialogBuilder;
+import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.android.AndroidUtils;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.file.FileUtils;
-import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.markdown.MarkdownUtils;
@@ -141,8 +143,18 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.onResume() is called
      */
     public void onResume() {
-        // Show the soft keyboard if required
-        setSoftKeyboardState(true, mActivity.isActivityRecreated());
+        // While the search bar is open its input is the focus and input target of the surface, so returning
+        // from the background must not move the focus to the terminal or show the terminal keyboard.
+        if (mTerminalView == mActivity.getTerminalView() && mActivity.isTerminalSearchBarVisible()) {
+            View searchInput = mActivity.findViewById(R.id.terminal_search_text_input);
+            if (searchInput != null && !searchInput.hasFocus()) {
+                searchInput.requestFocus();
+                KeyboardUtils.showSoftKeyboard(mActivity, searchInput);
+            }
+        } else {
+            // Show the soft keyboard if required
+            setSoftKeyboardState(true, mActivity.isActivityRecreated());
+        }
 
         mTerminalCursorBlinkerStateAlreadySet = false;
 
@@ -1047,32 +1059,69 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         String text = ShellUtils.getTerminalSessionTranscriptText(session, true, true);
 
         LinkedHashSet<CharSequence> urlSet = TermuxUrlUtils.extractUrls(text);
+        int foreground = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int background = TerminalDialogStyles.getBackgroundColor(null, foreground, session);
+        int accent = TerminalDialogStyles.getAccentColor(null, foreground, session);
         if (urlSet.isEmpty()) {
-            new MaterialAlertDialogBuilder(mActivity).setMessage(R.string.title_select_url_none_found).show();
+            TerminalDialogBuilder.create(mActivity, createDialogStyle(foreground, background, accent))
+                .setContent(createDialogMessageView(foreground,
+                    mActivity.getString(R.string.title_select_url_none_found)))
+                .setOnDismissListener(this::restoreTerminalFocusAfterDialog)
+                .addButton(mActivity.getString(android.R.string.ok), null)
+                .show();
             return;
         }
 
         final CharSequence[] urls = urlSet.toArray(new CharSequence[0]);
         Collections.reverse(Arrays.asList(urls)); // Latest first.
 
-        // Click to copy url to clipboard:
-        final androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(mActivity).setItems(urls, (di, which) -> {
-            String url = (String) urls[which];
-            ShareUtils.copyTextToClipboard(mActivity, url, mActivity.getString(R.string.msg_select_url_copied_to_clipboard));
-        }).setTitle(R.string.title_select_url_dialog).create();
+        LinearLayout list = new LinearLayout(mActivity);
+        list.setOrientation(LinearLayout.VERTICAL);
+        int listPadding = TerminalDialogStyles.dp(mActivity, 8);
+        list.setPadding(listPadding, listPadding, listPadding, listPadding);
 
-        // Long press to open URL:
-        dialog.setOnShowListener(di -> {
-            ListView lv = dialog.getListView(); // this is a ListView with your "buds" in it
-            lv.setOnItemLongClickListener((parent, view, position, id) -> {
-                dialog.dismiss();
-                String url = (String) urls[position];
-                ShareUtils.openUrl(mActivity, url);
+        // The dialog does not exist before it is shown, so the rows reach it through this holder.
+        final Dialog[] dialogHolder = new Dialog[1];
+        TextView firstRow = null;
+        int rowPaddingHorizontal = TerminalDialogStyles.dp(mActivity, 12);
+        int rowPaddingVertical = TerminalDialogStyles.dp(mActivity, 8);
+        int rowMinHeight = TerminalDialogStyles.dp(mActivity, 48);
+        for (CharSequence url : urls) {
+            TextView row = TerminalDialogStyles.createTextView(mActivity, foreground, 14, false, false);
+            row.setText(url);
+            row.setSingleLine(true);
+            row.setEllipsize(TextUtils.TruncateAt.END);
+            row.setPadding(rowPaddingHorizontal, rowPaddingVertical,
+                rowPaddingHorizontal, rowPaddingVertical);
+            row.setMinHeight(rowMinHeight);
+            row.setBackground(TerminalDialogStyles.createRowBackground(mActivity, accent));
+            row.setFocusable(true);
+            row.setClickable(true);
+            // Click copies the URL to the clipboard, long press opens it, like the platform list dialog did.
+            row.setOnClickListener(v -> {
+                if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+                ShareUtils.copyTextToClipboard(mActivity, url.toString(),
+                    mActivity.getString(R.string.msg_select_url_copied_to_clipboard));
+            });
+            row.setOnLongClickListener(v -> {
+                if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+                ShareUtils.openUrl(mActivity, url.toString());
                 return true;
             });
-        });
+            list.addView(row, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            if (firstRow == null) firstRow = row;
+        }
 
-        dialog.show();
+        TerminalDialogBuilder builder = TerminalDialogBuilder.create(mActivity,
+                createDialogStyle(foreground, background, accent))
+            .setTitle(mActivity.getString(R.string.title_select_url_dialog))
+            .setContent(list)
+            .setOnDismissListener(this::restoreTerminalFocusAfterDialog);
+        builder.addButton(mActivity.getString(android.R.string.cancel), null);
+
+        dialogHolder[0] = builder.show();
+        if (firstRow != null) firstRow.post(firstRow::requestFocus);
     }
 
     public void reportIssueFromTranscript() {
@@ -1082,11 +1131,46 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         final String transcriptText = ShellUtils.getTerminalSessionTranscriptText(session, false, true);
         if (transcriptText == null) return;
 
-        MessageDialogUtils.showMessage(mActivity, TermuxConstants.TERMUX_APP_NAME + " Report Issue",
-            mActivity.getString(R.string.msg_add_termux_debug_info),
-            mActivity.getString(com.termux.shared.R.string.action_yes), (dialog, which) -> reportIssueFromTranscript(transcriptText, true),
-            mActivity.getString(com.termux.shared.R.string.action_no), (dialog, which) -> reportIssueFromTranscript(transcriptText, false),
-            null);
+        int foreground = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int background = TerminalDialogStyles.getBackgroundColor(null, foreground, session);
+        int accent = TerminalDialogStyles.getAccentColor(null, foreground, session);
+        final Dialog[] dialogHolder = new Dialog[1];
+
+        TerminalDialogBuilder builder = TerminalDialogBuilder.create(mActivity,
+                createDialogStyle(foreground, background, accent))
+            .setTitle(TermuxConstants.TERMUX_APP_NAME + " Report Issue")
+            .setContent(createDialogMessageView(foreground,
+                mActivity.getString(R.string.msg_add_termux_debug_info)))
+            .setOnDismissListener(this::restoreTerminalFocusAfterDialog);
+        builder.addButton(mActivity.getString(com.termux.shared.R.string.action_no), () -> {
+            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+            reportIssueFromTranscript(transcriptText, false);
+        });
+        builder.addButton(mActivity.getString(com.termux.shared.R.string.action_yes), () -> {
+            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+            reportIssueFromTranscript(transcriptText, true);
+        });
+        dialogHolder[0] = builder.show();
+    }
+
+    private TerminalDialogBuilder.Style createDialogStyle(int foreground, int background, int accent) {
+        return new TerminalDialogBuilder.Style(foreground, background, accent,
+            TerminalDialogStyles.DIALOG_CORNER_DP, 1, 14, false);
+    }
+
+    private TextView createDialogMessageView(int foregroundColor, CharSequence text) {
+        TextView message = TerminalDialogStyles.createTextView(mActivity, foregroundColor, 15, false, false);
+        message.setText(text);
+        int padding = TerminalDialogStyles.dialogPaddingPx(mActivity);
+        message.setPadding(padding, TerminalDialogStyles.dp(mActivity, 4), padding, 0);
+        return message;
+    }
+
+    /** Return the focus and the input method to the terminal after a terminal dialog closes. */
+    private void restoreTerminalFocusAfterDialog() {
+        if (mTerminalView == null) return;
+        mTerminalView.requestFocus();
+        KeyboardUtils.hideSoftKeyboard(mActivity, mTerminalView);
     }
 
     private void reportIssueFromTranscript(String transcriptText, boolean addTermuxDebugInfo) {

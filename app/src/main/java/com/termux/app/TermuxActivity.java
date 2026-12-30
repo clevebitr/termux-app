@@ -1,6 +1,7 @@
 package com.termux.app;
 
 import android.annotation.SuppressLint;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -9,6 +10,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
@@ -27,11 +30,13 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -82,6 +87,8 @@ import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.app.terminal.layout.TerminalPaneHost;
 import com.termux.app.terminal.layout.TwoPaneTerminalLayout;
+import com.termux.app.widget.TerminalDialogBuilder;
+import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
@@ -991,6 +998,38 @@ public final class TermuxActivity extends AppCompatActivity
             windowInsetsController.setAppearanceLightStatusBars(isLightBackground);
             windowInsetsController.setAppearanceLightNavigationBars(isLightBackground);
         }
+
+        updateTerminalSurfaceColors();
+    }
+
+    /**
+     * Refresh all terminal surface chrome that follows the active session color scheme: the terminal
+     * scrollbars, the split screen border and divider, and the search bar. Called when the active session
+     * changes or its colors are reloaded, so every terminal surface switches colors together.
+     */
+    private void updateTerminalSurfaceColors() {
+        TerminalSession session = getCurrentSession();
+        int foreground = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int scrollbarColor = ColorResolver.scaleAlpha(foreground, 0.40f);
+
+        for (TerminalView terminalView : getTerminalViews()) {
+            if (terminalView == null) continue;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Drawable thumb = ContextCompat.getDrawable(this, R.drawable.terminal_scroll_shape);
+                if (thumb != null) {
+                    thumb = thumb.mutate();
+                    if (thumb instanceof GradientDrawable)
+                        ((GradientDrawable) thumb).setColor(scrollbarColor);
+                    terminalView.setVerticalScrollbarThumbDrawable(thumb);
+                }
+            }
+        }
+
+        SplitScreenExtension splitScreen = splitScreenExtension();
+        if (splitScreen != null && splitScreen.isEnabled())
+            splitScreen.updatePaneActiveStates(mPanes.getActiveIndex());
+
+        refreshTerminalSearch();
     }
 
     /** Apply the color scheme of {@code session} to the sessions drawer, see {@link TerminalDrawerController}. */
@@ -2131,15 +2170,36 @@ public final class TermuxActivity extends AppCompatActivity
     private void showKillSessionDialog(TerminalSession session) {
         if (session == null) return;
 
-        final MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this);
-        b.setIcon(android.R.drawable.ic_dialog_alert);
-        b.setMessage(R.string.title_confirm_kill_process);
-        b.setPositiveButton(android.R.string.yes, (dialog, id) -> {
-            dialog.dismiss();
+        int foreground = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int background = TerminalDialogStyles.getBackgroundColor(null, foreground, session);
+        int accent = TerminalDialogStyles.getAccentColor(null, foreground, session);
+
+        TextView message = TerminalDialogStyles.createTextView(this, foreground, 15, false, false);
+        message.setText(R.string.title_confirm_kill_process);
+        int padding = TerminalDialogStyles.dialogPaddingPx(this);
+        message.setPadding(padding, TerminalDialogStyles.dp(this, 4), padding, 0);
+
+        TerminalDialogBuilder.Style style = new TerminalDialogBuilder.Style(foreground, background, accent,
+            TerminalDialogStyles.DIALOG_CORNER_DP, 1, 15, false);
+        // The dialog does not exist before it is shown, so the confirm button reaches it through this holder.
+        final Dialog[] dialogHolder = new Dialog[1];
+        TerminalDialogBuilder builder = TerminalDialogBuilder.create(this, style)
+            .setContent(message)
+            .setOnDismissListener(this::restoreTerminalFocusAfterDialog);
+        builder.addButton(getString(android.R.string.no), null);
+        builder.addButton(getString(android.R.string.yes), () -> {
+            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
             session.finishIfRunning();
         });
-        b.setNegativeButton(android.R.string.no, null);
-        b.show();
+        dialogHolder[0] = builder.show();
+    }
+
+    /** Return the focus and the input method to the terminal after a terminal dialog closes. */
+    private void restoreTerminalFocusAfterDialog() {
+        TerminalView terminalView = getTerminalView();
+        if (terminalView == null) return;
+        terminalView.requestFocus();
+        KeyboardUtils.hideSoftKeyboard(this, terminalView);
     }
 
     private void onResetTerminalSession(TerminalSession session) {
@@ -2161,6 +2221,8 @@ public final class TermuxActivity extends AppCompatActivity
         } catch (ActivityNotFoundException | IllegalArgumentException e) {
             // The startActivity() call is not documented to throw IllegalArgumentException.
             // However, crash reporting shows that it sometimes does, so catch it here.
+            // This is an app level installation guide for the styling app, which the ui spec keeps on
+            // the app theme together with the installer and system confirmations instead of the terminal dialog.
             new MaterialAlertDialogBuilder(this).setMessage(getString(R.string.error_styling_not_installed))
                 .setPositiveButton(R.string.action_styling_install,
                     (dialog, which) -> ActivityUtils.startActivity(this, new Intent(Intent.ACTION_VIEW, Uri.parse(TermuxConstants.TERMUX_STYLING_FDROID_PACKAGE_URL))))
@@ -2339,6 +2401,7 @@ public final class TermuxActivity extends AppCompatActivity
      */
     public void setTerminalToolbarTextInputViewColors(@NonNull EditText textInputView) {
         textInputView.setTextColor(mExtraKeysTextColor);
+        textInputView.setHighlightColor(ColorResolver.scaleAlpha(mExtraKeysTextColor, 0.20f));
     }
 
     /**

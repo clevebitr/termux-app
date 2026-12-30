@@ -1,9 +1,13 @@
 package com.termux.app.ext.split;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -12,7 +16,10 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.termux.R;
+import com.termux.app.core.theme.ColorResolver;
 import com.termux.shared.view.ViewUtils;
+import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 
 /**
  * The layout of the split screen, which shows two terminal panes next to each other, or above each other,
@@ -45,6 +52,8 @@ public final class TerminalSplitScreenController {
 
     private boolean mEnabled;
     private int mOrientation = LinearLayout.VERTICAL;
+    /** The pane whose session supplies the colors of the active border and the divider. */
+    private int mActivePaneIndex;
 
     /** The location and the size of the panes container when a drag of the divider started. */
     @NonNull
@@ -134,18 +143,82 @@ public final class TerminalSplitScreenController {
             mDivider.setLayoutParams(new LinearLayout.LayoutParams(
                 isVertical ? LinearLayout.LayoutParams.MATCH_PARENT : dividerSize,
                 isVertical ? dividerSize : LinearLayout.LayoutParams.MATCH_PARENT));
+            applyDividerColor();
         }
     }
 
-    /** Draw a border around {@code activeIndex}, so that the active pane can be told apart from the other. */
+    /**
+     * Draw a border around {@code activeIndex}, so that the active pane can be told apart from the other,
+     * and color the divider from the active session color scheme so that the split chrome follows the
+     * terminal colors instead of fixed gray values.
+     */
     public void updatePaneActiveStates(int activeIndex) {
+        if (activeIndex < 0 || activeIndex >= mPaneContainers.length) return;
+        mActivePaneIndex = activeIndex;
+
+        int foreground = sessionColor(activeIndex, ColorResolver.THEME_FOREGROUND);
+        int accent = sessionColor(activeIndex, "color4");
+        if (Color.alpha(accent) == 0) accent = foreground;
+        accent = ColorResolver.replaceAlpha(accent, 0xFF);
+
         for (int i = 0; i < mPaneContainers.length; i++) {
             FrameLayout container = mPaneContainers[i];
             if (container == null) continue;
 
             container.setForeground(mEnabled && i == activeIndex
-                ? ContextCompat.getDrawable(mContext, R.drawable.terminal_pane_active_border) : null);
+                ? createActiveBorderDrawable(accent) : null);
         }
+        applyDividerColor(foreground);
+    }
+
+    /** Color the divider with the foreground of the active session, using the divider alpha token. */
+    private void applyDividerColor() {
+        applyDividerColor(sessionColor(mActivePaneIndex, ColorResolver.THEME_FOREGROUND));
+    }
+
+    private void applyDividerColor(int foreground) {
+        if (mDivider != null)
+            mDivider.setBackgroundColor(ColorResolver.scaleAlpha(foreground, 0.13f));
+    }
+
+    /** @return The border drawable with the accent stroke derived from the active session color scheme. */
+    @NonNull
+    private Drawable createActiveBorderDrawable(int accentColor) {
+        Drawable border = ContextCompat.getDrawable(mContext, R.drawable.terminal_pane_active_border);
+        if (border instanceof GradientDrawable) {
+            GradientDrawable gradient = (GradientDrawable) border.mutate();
+            gradient.setStroke(dp(1), accentColor);
+            return gradient;
+        }
+
+        GradientDrawable fallback = new GradientDrawable();
+        fallback.setShape(GradientDrawable.RECTANGLE);
+        fallback.setStroke(dp(1), accentColor);
+        return fallback;
+    }
+
+    /** @return The color {@code name} of the session shown in the pane at {@code paneIndex}. */
+    private int sessionColor(int paneIndex, @NonNull String name) {
+        TerminalSession session = null;
+        if (paneIndex >= 0 && paneIndex < mPaneContainers.length) {
+            TerminalView terminalView = findTerminalView(mPaneContainers[paneIndex]);
+            if (terminalView != null) session = terminalView.getCurrentSession();
+        }
+        return ColorResolver.getSessionColor(session, name);
+    }
+
+    /** @return The descendant {@link TerminalView} of {@code view}, or {@code null} if there is none. */
+    @Nullable
+    private static TerminalView findTerminalView(@Nullable View view) {
+        if (view instanceof TerminalView) return (TerminalView) view;
+        if (!(view instanceof ViewGroup)) return null;
+
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TerminalView terminalView = findTerminalView(group.getChildAt(i));
+            if (terminalView != null) return terminalView;
+        }
+        return null;
     }
 
     /** Make the divider between the panes draggable, so that their relative sizes can be changed. */

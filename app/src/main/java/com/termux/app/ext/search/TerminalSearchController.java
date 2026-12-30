@@ -1,24 +1,32 @@
 package com.termux.app.ext.search;
 
+import android.app.Dialog;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.core.theme.ColorResolver;
+import com.termux.app.widget.TerminalDialogBuilder;
+import com.termux.app.widget.TerminalDialogStyles;
 import com.termux.shared.view.KeyboardUtils;
+import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
 import java.util.List;
@@ -65,6 +73,11 @@ public final class TerminalSearchController {
     private boolean mCaseSensitive;
     private boolean mRegex;
     private boolean mSetUp;
+
+    /** The foreground, background and accent colors derived from the active session color scheme. */
+    private int mForegroundColor;
+    private int mBackgroundColor;
+    private int mAccentColor;
 
     /** Escape leaves the search bar from any of its children, not only from the text input. */
     private final View.OnKeyListener mEscapeKeyListener = (view, keyCode, event) -> {
@@ -170,7 +183,7 @@ public final class TerminalSearchController {
         if (mHistoryButton != null)
             mHistoryButton.setOnClickListener(v -> showHistory());
 
-        updateOptionButtons();
+        applyColors();
         updateHistoryButton();
         mSetUp = true;
     }
@@ -227,6 +240,8 @@ public final class TerminalSearchController {
     /** Show the search bar and focus its text input, so that the user can type a query. */
     public void show() {
         if (mSearchBar == null || mTextInput == null || mActivity.getTerminalView() == null) return;
+        // The active session may have changed its color scheme while the bar was hidden.
+        applyColors();
         if (isVisible()) {
             mTextInput.requestFocus();
             return;
@@ -273,6 +288,8 @@ public final class TerminalSearchController {
      * switch since the search matches of the previous session's buffer are then invalid.
      */
     public void refresh() {
+        // Session switches and color scheme reloads both refresh the bar through this entry point.
+        applyColors();
         if (!isVisible() || mTextInput == null || mActivity.getTerminalView() == null) return;
 
         TerminalView terminalView = mActivity.getTerminalView();
@@ -315,7 +332,52 @@ public final class TerminalSearchController {
 
         button.setSelected(enabled);
         button.setAlpha(enabled ? 1f : 0.4f);
+        button.setTextColor(enabled ? mAccentColor : mForegroundColor);
         button.setTypeface(button.getTypeface(), enabled ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+    }
+
+    /**
+     * Apply the colors of the active session to the bar, its text, its icons and its options, so that the
+     * search surface follows the terminal color scheme instead of the app theme.
+     */
+    private void applyColors() {
+        if (mSearchBar == null) return;
+
+        TerminalSession session = mActivity.getCurrentSession();
+        mForegroundColor = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        mBackgroundColor = TerminalDialogStyles.getBackgroundColor(null, mForegroundColor, session);
+        mAccentColor = TerminalDialogStyles.getAccentColor(null, mForegroundColor, session);
+
+        Drawable background = mSearchBar.getBackground();
+        GradientDrawable shape;
+        if (background instanceof GradientDrawable) {
+            shape = (GradientDrawable) background.mutate();
+        } else {
+            shape = new GradientDrawable();
+            shape.setShape(GradientDrawable.RECTANGLE);
+        }
+        shape.setColor(mBackgroundColor);
+        shape.setStroke(TerminalDialogStyles.dp(mActivity, 1), mAccentColor);
+        mSearchBar.setBackground(shape);
+
+        if (mTextInput != null) {
+            mTextInput.setTextColor(mForegroundColor);
+            mTextInput.setHintTextColor(ColorResolver.scaleAlpha(mForegroundColor, 0.55f));
+            mTextInput.setHighlightColor(ColorResolver.scaleAlpha(mAccentColor, 0.30f));
+        }
+        if (mResults != null)
+            mResults.setTextColor(ColorResolver.scaleAlpha(mForegroundColor, 0.6f));
+
+        setTextColor(mPreviousButton, mForegroundColor);
+        setTextColor(mNextButton, mForegroundColor);
+        setTextColor(mCloseButton, mForegroundColor);
+        if (mHistoryButton != null) mHistoryButton.setColorFilter(mForegroundColor);
+
+        updateOptionButtons();
+    }
+
+    private static void setTextColor(@Nullable View view, int color) {
+        if (view instanceof TextView) ((TextView) view).setTextColor(color);
     }
 
     /** Show the recent queries, so that one of them can be used again without typing it. */
@@ -328,18 +390,75 @@ public final class TerminalSearchController {
             return;
         }
 
-        new MaterialAlertDialogBuilder(mActivity)
-            .setTitle(R.string.action_search_history_title)
-            .setItems(history.toArray(new String[0]), (dialog, which) -> {
-                if (which < 0 || which >= history.size()) return;
-                String query = history.get(which);
-                mPreferences.addToHistory(query);
-                mTextInput.setText(query);
-                mTextInput.setSelection(mTextInput.getText().length());
-                updateHistoryButton();
-            })
-            .setNegativeButton(android.R.string.cancel, null)
-            .show();
+        TerminalSession session = mActivity.getCurrentSession();
+        int foreground = ColorResolver.getSessionColor(session, ColorResolver.THEME_FOREGROUND);
+        int background = TerminalDialogStyles.getBackgroundColor(null, foreground, session);
+        int accent = TerminalDialogStyles.getAccentColor(null, foreground, session);
+
+        LinearLayout list = new LinearLayout(mActivity);
+        list.setOrientation(LinearLayout.VERTICAL);
+        int listPadding = TerminalDialogStyles.dp(mActivity, 8);
+        list.setPadding(listPadding, listPadding, listPadding, listPadding);
+
+        final Dialog[] dialogHolder = new Dialog[1];
+        TextView firstRow = null;
+        int rowPaddingHorizontal = TerminalDialogStyles.dp(mActivity, 12);
+        int rowPaddingVertical = TerminalDialogStyles.dp(mActivity, 8);
+        int rowMinHeight = TerminalDialogStyles.dp(mActivity, 48);
+        for (String query : history) {
+            TextView row = TerminalDialogStyles.createTextView(mActivity, foreground, 14, false, false);
+            row.setText(query);
+            row.setSingleLine(true);
+            row.setEllipsize(TextUtils.TruncateAt.END);
+            row.setPadding(rowPaddingHorizontal, rowPaddingVertical,
+                rowPaddingHorizontal, rowPaddingVertical);
+            row.setMinHeight(rowMinHeight);
+            row.setBackground(TerminalDialogStyles.createRowBackground(mActivity, accent));
+            row.setFocusable(true);
+            row.setClickable(true);
+            row.setOnClickListener(v -> {
+                if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+                selectHistoryQuery(query);
+            });
+            list.addView(row, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            if (firstRow == null) firstRow = row;
+        }
+
+        TerminalDialogBuilder.Style style = new TerminalDialogBuilder.Style(foreground, background, accent,
+            TerminalDialogStyles.DIALOG_CORNER_DP, 1, 14, false);
+        TerminalDialogBuilder builder = TerminalDialogBuilder.create(mActivity, style)
+            .setTitle(mActivity.getString(R.string.action_search_history_title))
+            .setContent(list)
+            .setOnDismissListener(this::restoreSearchFocusAfterHistory);
+        builder.addButton(mActivity.getString(android.R.string.cancel), null);
+
+        dialogHolder[0] = builder.show();
+        if (firstRow != null) firstRow.post(firstRow::requestFocus);
+    }
+
+    /** Put the chosen query into the input and search it, like typing it did. */
+    private void selectHistoryQuery(@NonNull String query) {
+        if (mTextInput == null) return;
+
+        mPreferences.addToHistory(query);
+        mTextInput.setText(query);
+        mTextInput.setSelection(mTextInput.getText().length());
+        updateHistoryButton();
+    }
+
+    /** Return the focus and the input method to the search input after its history dialog closes. */
+    private void restoreSearchFocusAfterHistory() {
+        if (mTextInput != null && isVisible()) {
+            mTextInput.requestFocus();
+            KeyboardUtils.showSoftKeyboard(mActivity, mTextInput);
+            return;
+        }
+
+        TerminalView terminalView = mActivity.getTerminalView();
+        if (terminalView == null) return;
+        terminalView.requestFocus();
+        KeyboardUtils.hideSoftKeyboard(mActivity, terminalView);
     }
 
     /** Record the query of the bar, so that it can be picked from the history later. */

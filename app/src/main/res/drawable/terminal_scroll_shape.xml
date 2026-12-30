@@ -1,22 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" >
-
-    <solid android:color="#66FFFFFF" />
-
+<!-- The scrollbar thumb of the terminal panes. The color is derived from the active session color scheme
+     by TermuxActivity and applied with View.setVerticalScrollbarThumbDrawable(); the theme color is kept
+     only as the fallback of Android 9 and older, which lack the runtime setter. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="?android:attr/textColorSecondary" />
     <size android:width="4dp" />
-
-    <!--
-        <gradient
-        android:angle="45"
-        android:centerColor="#66ff5c33"
-        android:endColor="#66FF3401"
-        android:startColor="#66FF3401" />
-    
-    <corners android:radius="8dp" />
-
-    <padding
-        android:left="0.5dp"
-        android:right="0.5dp" />
-    -->
-
 </shape>
